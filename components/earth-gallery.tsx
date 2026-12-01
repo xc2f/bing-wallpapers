@@ -98,6 +98,13 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
       sessionStorage.removeItem("earth-return-image-transition");
       if (value) imageOrigin = JSON.parse(value) as ReturnImageOrigin;
     } catch { /* The Earth page still restores without the image animation. */ }
+    // Keep the image origin independently of gallery-state restoration. In a
+    // production navigation the gallery state can be absent (for example when
+    // the browser restores a cached route), while the image transition payload
+    // is still valid and the lightbox may already be present.
+    if (imageOrigin && imageOrigin.pathname === window.location.pathname && Date.now() - imageOrigin.createdAt < 10_000) {
+      setReturnImageOrigin(imageOrigin);
+    }
     try {
       const value = sessionStorage.getItem("earth-gallery-return-state");
       if (!value) return;
@@ -123,10 +130,6 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
       if (lightboxAlbum && imageIndex >= 0) {
         setLightbox({ album: lightboxAlbum, index: imageIndex, markerId: saved.markerId ?? lightboxAlbum.id });
         selectedId.current = saved.markerId ?? selectedAlbum?.id ?? lightboxAlbum.id;
-        if (imageOrigin && imageOrigin.pathname === window.location.pathname &&
-          imageOrigin.imageId === saved.lightboxImageId && Date.now() - imageOrigin.createdAt < 10_000) {
-          setReturnImageOrigin(imageOrigin);
-        }
       } else selectedId.current = selectedAlbum?.id ?? null;
       lastActivity.current = performance.now();
     } catch { /* Returning to the Earth page still works if storage is unavailable. */ }
