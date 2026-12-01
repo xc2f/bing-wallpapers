@@ -9,8 +9,10 @@ const labels: Record<Locale, string> = {
   de: "Erde erkunden", ja: "地球の写真集", ko: "지구 사진집",
 };
 
-export default function EarthGalleryLink({ locale, label }: { locale: Locale; label?: string }) {
-  return <Link href={localizePath(locale, "/earth")} prefetch={false}
+export default function EarthGalleryLink({ locale, label, imageId }: { locale: Locale; label?: string; imageId?: string }) {
+  const earthPath = localizePath(locale, "/earth");
+  const href = imageId ? `${earthPath}?image=${encodeURIComponent(imageId)}` : earthPath;
+  return <Link href={href} prefetch={false}
     onNavigate={() => {
       try {
         sessionStorage.setItem("earth-return-path", window.location.href);

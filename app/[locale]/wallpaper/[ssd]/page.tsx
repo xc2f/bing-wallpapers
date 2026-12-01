@@ -222,7 +222,7 @@ export default async function LocalizedWallpaperDetailPage({ params }: {
         <ScrollToTopButton label={dictionary.backToTop} />
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 sm:gap-10">
           <section className="flex flex-col gap-4 sm:-mb-2 sm:gap-6">
-            <DetailBrowseHeader languagePaths={languagePaths} />
+            <DetailBrowseHeader languagePaths={languagePaths} imageId={wallpaper.Ssd} />
 
           <div className="flex flex-col gap-3">
               <div className="w-full min-w-0">

@@ -36,6 +36,18 @@ function location(longitude: number, latitude: number) {
   return new THREE.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), -Math.cos(lat) * Math.sin(lon));
 }
 
+function findAlbumForImage(imageId: string, albums: Album[], spaceAlbums: Album[]) {
+  return albums.find(album => album.coordinateType === "precise" && album.images.some(image => image.id === imageId))
+    ?? spaceAlbums.find(album => album.images.some(image => image.id === imageId))
+    ?? albums.find(album => album.coordinateType === "country" && album.images.some(image => image.id === imageId))
+    ?? null;
+}
+
+function findAlbumById(id: string | undefined, albums: Album[], spaceAlbums: Album[]) {
+  if (!id) return null;
+  return albums.find(album => album.id === id) ?? spaceAlbums.find(album => album.id === id) ?? null;
+}
+
 type EarthFlight = {
   kind: "entering" | "leaving";
   from: EarthInitialView;
@@ -102,7 +114,8 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
     // production navigation the gallery state can be absent (for example when
     // the browser restores a cached route), while the image transition payload
     // is still valid and the lightbox may already be present.
-    if (imageOrigin && imageOrigin.pathname === window.location.pathname && Date.now() - imageOrigin.createdAt < 10_000) {
+    const hasImageTarget = new URLSearchParams(window.location.search).has("image");
+    if (!hasImageTarget && imageOrigin && imageOrigin.pathname === window.location.pathname && Date.now() - imageOrigin.createdAt < 10_000) {
       setReturnImageOrigin(imageOrigin);
     }
     try {
@@ -123,8 +136,8 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
       if (saved.view && [saved.view.lon, saved.view.lat, saved.view.distance].every(Number.isFinite)) {
         Object.assign(view.current, saved.view);
       }
-      const selectedAlbum = albums.find(album => album.id === saved.selectedAlbumId) ?? null;
-      const lightboxAlbum = albums.find(album => album.id === saved.lightboxAlbumId);
+      const selectedAlbum = findAlbumById(saved.selectedAlbumId, albums, spaceAlbums);
+      const lightboxAlbum = findAlbumById(saved.lightboxAlbumId, albums, spaceAlbums);
       const imageIndex = lightboxAlbum?.images.findIndex(image => image.id === saved.lightboxImageId) ?? -1;
       setSelected(selectedAlbum);
       if (lightboxAlbum && imageIndex >= 0) {
@@ -134,6 +147,19 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
       lastActivity.current = performance.now();
     } catch { /* Returning to the Earth page still works if storage is unavailable. */ }
   }, []);
+
+  useIsomorphicLayoutEffect(() => {
+    const imageId = new URLSearchParams(window.location.search).get("image");
+    if (!imageId) return;
+    const target = findAlbumForImage(imageId, albums, spaceAlbums);
+    if (!target) return;
+    view.current.lon = target.coordinates?.[0] ?? view.current.lon;
+    view.current.lat = target.coordinates?.[1] ?? view.current.lat;
+    setLightbox(null);
+    selectedId.current = target.id;
+    setSelected(target);
+    lastActivity.current = performance.now();
+  }, [albums, spaceAlbums]);
 
   const consumedReturnImageOrigin = useRef<ReturnImageOrigin | null>(null);
 

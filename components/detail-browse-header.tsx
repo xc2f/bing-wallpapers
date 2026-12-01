@@ -25,13 +25,9 @@ function LocaleSwitcher({ locale, languagePaths }: { locale: Locale; languagePat
     })}
   </nav>;
 }
-export default function DetailBrowseHeader({ languagePaths }: { languagePaths: Record<Locale, string> }) {
+export default function DetailBrowseHeader({ languagePaths, imageId }: { languagePaths: Record<Locale, string>; imageId: string }) {
   const { currentLocale, dictionary, searchParams: resolvedSearchParams, backHref, backToFavorites } = useDetailBrowse();
   const fromEarth = resolvedSearchParams.from === "earth";
-  const earthEntryLabel: Record<Locale, string> = {
-    zh: "返回地球图集", en: "Back to Earth", es: "Volver a la Tierra", fr: "Retour à la Terre",
-    de: "Zur Erde", ja: "地球図集に戻る", ko: "지구로 돌아가기",
-  };
   useEffect(() => {
     if (!fromEarth) return;
     const imageId = window.location.pathname.split("/").pop();
@@ -90,7 +86,7 @@ export default function DetailBrowseHeader({ languagePaths }: { languagePaths: R
                 }}
               />
               <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-3">
-              <EarthGalleryLink locale={currentLocale} label={fromEarth ? earthEntryLabel[currentLocale] : undefined} />
+              <EarthGalleryLink locale={currentLocale} imageId={imageId} />
               <ThemeSwitcher
                 labels={{
                   trigger: dictionary.themeLabel,
