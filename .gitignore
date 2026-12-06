@@ -50,6 +50,7 @@ next-env.d.ts
 # External DB artifacts
 db/*.json
 db/*.db
+db/runtime/
 
 # Generated, content-addressed browser navigation indexes
 /public/detail-index/

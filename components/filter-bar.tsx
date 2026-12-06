@@ -260,9 +260,9 @@ export default function FilterBar({
       .map(({ field, label }) => (
         <button key={field} type="button" disabled={isPending} onClick={() => removeFilter(field)}
           aria-label={`${taxonomyUiLabel("remove", locale)}: ${label}`}
-          className="inline-flex min-h-9 min-w-0 max-w-full items-center gap-2 rounded-full bg-white/[0.05] px-3 py-1 text-xs text-stone-400 transition theme-button-hover hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 disabled:opacity-40 sm:min-h-8">
+          className="inline-flex min-h-9 min-w-0 max-w-full items-center gap-2 rounded-full bg-[rgb(var(--theme-accent-surface-rgb)/0.12)] px-3 py-1 text-xs font-medium text-[rgb(var(--theme-accent-text-rgb))] transition hover:bg-[rgb(var(--theme-accent-surface-rgb)/0.18)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 disabled:opacity-40 sm:min-h-8">
           <span className="min-w-0 text-left [overflow-wrap:anywhere]">{label}</span>
-          <svg aria-hidden="true" viewBox="0 0 12 12" fill="none" className="h-3 w-3 shrink-0 opacity-60">
+          <svg aria-hidden="true" viewBox="0 0 12 12" fill="none" className="h-3 w-3 shrink-0 opacity-75">
             <path d="m3 3 6 6m0-6-6 6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
           </svg>
         </button>
@@ -330,17 +330,22 @@ export default function FilterBar({
         data-pending={isPending || undefined}
       >
         <FilterHeading locale={locale} compact>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            {summaryItems.length > 0 ? (
+              <span className="filter-selection-count inline-flex min-h-6 items-center rounded-full px-2.5 text-xs font-semibold tabular-nums">
+                {summaryItems.length}
+              </span>
+            ) : null}
             <button
               type="button"
               aria-expanded={!collapsed}
               aria-controls={filterContentId}
               onClick={() => setCollapsed((current) => !current)}
-              className="theme-button-hover inline-flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs text-stone-400 transition hover:text-stone-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+              className="theme-button-hover inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[rgb(var(--theme-overlay-rgb)/0.04)] px-3 text-xs font-medium text-stone-300 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
             >
               <span>{collapsed ? dictionary.filterExpand : dictionary.filterCollapse}</span>
               <svg aria-hidden="true" viewBox="0 0 16 16" fill="none"
-                className={`h-4 w-4 shrink-0 ${collapsed ? "" : "rotate-180"}`}>
+                className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${collapsed ? "" : "rotate-180"}`}>
                 <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </button>

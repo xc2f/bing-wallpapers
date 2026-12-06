@@ -21,15 +21,37 @@ export function filterWallpapersByTaxonomy(items: WallpaperItem[], category = ""
   });
 }
 
+const taxonomyCountsCache = new WeakMap<WallpaperItem[], Partial<Record<"category" | "tags" | "countries", Array<[string, number]>>>>();
+
 export function getTaxonomyCounts(items: WallpaperItem[], field: "category" | "tags" | "countries") {
+  const byField = taxonomyCountsCache.get(items);
+  const cached = byField?.[field];
+  if (cached) return cached;
+
   const counts = new Map<string, number>();
   const seen = new Set<string>();
   for (const item of items) {
     if (!item.imageId || seen.has(item.imageId)) continue;
     seen.add(item.imageId);
     const taxonomy = getImageTaxonomy(item);
-    const values = field === "category" ? (taxonomy ? [taxonomy.category] : []) : taxonomy?.[field] ?? [];
-    for (const value of new Set(values)) counts.set(value, (counts.get(value) ?? 0) + 1);
+    if (!taxonomy) continue;
+    if (field === "category") {
+      counts.set(taxonomy.category, (counts.get(taxonomy.category) ?? 0) + 1);
+      continue;
+    }
+    const values = taxonomy[field];
+    if (!values || values.length === 0) continue;
+    if (values.length === 1) {
+      counts.set(values[0], (counts.get(values[0]) ?? 0) + 1);
+    } else {
+      for (const value of new Set(values)) counts.set(value, (counts.get(value) ?? 0) + 1);
+    }
   }
-  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const result = [...counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  if (byField) {
+    byField[field] = result;
+  } else {
+    taxonomyCountsCache.set(items, { [field]: result });
+  }
+  return result;
 }

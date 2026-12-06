@@ -12,7 +12,7 @@ export function earthPageCopy(locale: Locale) {
   };
 }
 
-export function getEarthAlbums(locale: Locale) {
+function computeEarthAlbums(locale: Locale) {
   type AlbumImage = { id: string; title: string; image: string; href: string };
   const countryGroups = new Map<string, AlbumImage[]>();
   const locationGroups = new Map<string, { label: string; point: number[]; country?: string; images: AlbumImage[] }>();
@@ -65,4 +65,14 @@ export function getEarthAlbums(locale: Locale) {
     href: localizePath(locale, `?category=space${group.tag ? `&tag=${group.tag}` : ""}`),
   }));
   return { albums, spaceAlbums };
+}
+
+const earthAlbumsCache = new Map<Locale, ReturnType<typeof computeEarthAlbums>>();
+
+export function getEarthAlbums(locale: Locale) {
+  const cached = earthAlbumsCache.get(locale);
+  if (cached) return cached;
+  const computed = computeEarthAlbums(locale);
+  earthAlbumsCache.set(locale, computed);
+  return computed;
 }

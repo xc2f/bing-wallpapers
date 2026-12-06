@@ -748,16 +748,17 @@ export default function WaterfallGallery({
       <span ref={toolbarStartRef} aria-hidden="true" className="pointer-events-none absolute -top-px left-0 size-px" />
       <div
         ref={toolbarRef}
-        className={`relative z-20 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl border px-3 py-2 sm:sticky sm:top-2 ${
+        className={`relative z-20 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl px-3.5 py-2 sm:sticky sm:top-2.5 sm:rounded-full sm:px-4 ${
           toolbarStuck
-            ? "pointer-events-none border-transparent"
-            : "border-white/10 bg-stone-950/78 backdrop-blur"
+            ? "pointer-events-none border border-transparent"
+            : "editorial-gallery-toolbar backdrop-blur-md"
         }`}
       >
-        <div aria-hidden={toolbarStuck} className={`flex items-center gap-2 text-sm text-stone-400 ${toolbarStuck ? "invisible" : ""}`}>
-          <span className="text-stone-500">{taxonomyUiLabel(hasFilters ? "galleryMatched" : "galleryAll", locale)}</span>
-          <span aria-hidden="true" className="text-stone-500">·</span>
-          <span className="font-medium tabular-nums text-stone-100">{countLabel}</span>
+        <div aria-hidden={toolbarStuck} className={`flex items-center gap-2.5 text-sm text-stone-400 ${toolbarStuck ? "invisible" : ""}`}>
+          <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-[rgb(var(--theme-accent-solid-rgb))]" />
+          <span className="text-stone-400">{taxonomyUiLabel(hasFilters ? "galleryMatched" : "galleryAll", locale)}</span>
+          <span aria-hidden="true" className="text-stone-600">/</span>
+          <span className="font-semibold tabular-nums text-stone-100">{countLabel}</span>
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <FavoritesLink locale={locale} hidden={toolbarStuck} />
@@ -815,7 +816,7 @@ export default function WaterfallGallery({
                   key={item.ssd}
                   data-waterfall-index={visibleItemIndexMap.get(item.ssd)}
                   data-waterfall-ssd={item.ssd}
-                  className="min-w-0 overflow-hidden bg-white/[0.03] shadow-[0_8px_28px_rgba(0,0,0,0.10)]"
+                  className="editorial-gallery-card min-w-0 overflow-hidden"
                   style={{ borderRadius: appearance.detailRadius }}
                 >
                   <PreserveScrollLink
@@ -891,7 +892,7 @@ export default function WaterfallGallery({
                     key={item.ssd}
                     data-waterfall-index={visibleItemIndexMap.get(item.ssd)}
                     data-waterfall-ssd={item.ssd}
-                    className="relative min-w-0 overflow-hidden bg-white/[0.02] shadow-[0_10px_30px_rgba(0,0,0,0.16)]"
+                    className="editorial-gallery-card relative min-w-0 overflow-hidden"
                     style={{ borderRadius: appearance.imageRadius }}
                   >
                     <PreserveScrollLink
@@ -926,14 +927,14 @@ export default function WaterfallGallery({
 
                     </PreserveScrollLink>
                     {(showTitle || showDate) && <div
-                      className={`theme-waterfall-image-caption ${view.grid ? "px-3 py-2" : "pointer-events-none absolute inset-x-0 bottom-0 space-y-1 px-4 pb-4"}`}
+                      className={`theme-waterfall-image-caption ${view.grid ? "space-y-0.5 px-3.5 py-3" : "pointer-events-none absolute inset-x-0 bottom-0 space-y-1 px-4 pb-4"}`}
                       data-grid={view.grid || undefined}
                     >
                       {showTitle && <p className="break-words text-sm font-semibold leading-5 text-white">
                         <PreserveScrollLink
                           href={createDetailHref(item.detailHref)}
                           title={view.grid ? item.title : undefined}
-                          className={`pointer-events-auto block w-fit max-w-full rounded-sm decoration-1 underline-offset-4 hover:underline focus-visible:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current ${view.grid ? "truncate" : ""}`}
+                          className={`pointer-events-auto block w-fit max-w-full rounded-sm decoration-1 underline-offset-4 transition-colors hover:text-amber-200 hover:underline focus-visible:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current ${view.grid ? "truncate" : ""}`}
                         >
                           {item.title}
                         </PreserveScrollLink>

@@ -4,7 +4,6 @@ import { getWallpaperFilters, wallpaperFilterParams, type WallpaperFilters } fro
 import JsonLd from "@/components/json-ld";
 import { pageMetadata, siteUrl } from "@/lib/seo";
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import LocaleSwitcher from "@/components/locale-switcher";
 import ScrollRestorer from "@/components/scroll-restorer";
 import ScrollToTopButton from "@/components/scroll-to-top-button";
@@ -24,8 +23,6 @@ import {
   localizePath,
   type Locale,
 } from "@/lib/i18n";
-import { THEME_COOKIE_KEY, normalizeThemeMode } from "@/lib/theme";
-
 import { waterfallPageWindow } from "@/lib/waterfall-pagination";
 
 function createDetailHref(locale: Locale, ssd: string) {
@@ -88,10 +85,6 @@ export default async function LocalizedHomePage({
   }
 
   const dictionary = getDictionary(locale);
-  const cookieStore = await cookies();
-  const initialThemeMode = normalizeThemeMode(
-    cookieStore.get(THEME_COOKIE_KEY)?.value
-  );
   const allWallpapers = getAllWallpapers(locale);
   const filters = getWallpaperFilters(resolvedSearchParams);
   const requestedPage = Number.parseInt(resolvedSearchParams.page ?? "1", 10);
@@ -116,7 +109,7 @@ export default async function LocalizedHomePage({
   }));
 
   return (
-    <main className="bg-stone-950 px-4 pb-10 pt-5 text-stone-100 sm:px-6 sm:pt-10 lg:px-8">
+    <main className="editorial-page-shell min-h-screen overflow-x-clip px-4 pb-12 pt-5 text-stone-100 sm:px-6 sm:pt-7 lg:px-8">
       <JsonLd data={{
         "@context": "https://schema.org",
         "@type": "CollectionPage",
@@ -137,50 +130,68 @@ export default async function LocalizedHomePage({
         showPosition
         totalCount={wallpapers.length}
       />
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 has-[[data-waterfall-wide=true]]:max-w-none">
-        <section className="flex flex-col gap-4 pb-2 sm:gap-6">
-          <div className="flex flex-wrap items-center justify-end gap-3">
-            <EarthGalleryLink locale={locale} />
-            <ThemeSwitcher
-              initialMode={initialThemeMode}
-              labels={{
-                trigger: dictionary.themeLabel,
-                dialog: dictionary.themeDialogLabel,
-                system: dictionary.themeAuto,
-                light: dictionary.themeLight,
-                dark: dictionary.themeDark,
-              }}
-            />
-            <div className="min-w-0">
-              <LocaleSwitcher
-                locale={locale}
-                pathname="/"
-                searchParams={Object.fromEntries(Object.entries(resolvedSearchParams).filter(([key]) => key !== "mode"))}
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 sm:gap-7 has-[[data-waterfall-wide=true]]:max-w-none">
+        <header className="flex flex-col gap-6 sm:gap-8">
+          <div className="editorial-topbar flex flex-wrap items-center justify-between gap-3">
+            <div className="editorial-brand-mark min-w-0">
+              <p className="theme-eyebrow truncate text-xs uppercase tracking-[0.26em] sm:text-sm sm:tracking-[0.28em]">
+                {dictionary.archiveLabel}
+              </p>
+            </div>
+            <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2.5">
+              <EarthGalleryLink locale={locale} />
+              <ThemeSwitcher
+                labels={{
+                  trigger: dictionary.themeLabel,
+                  dialog: dictionary.themeDialogLabel,
+                  system: dictionary.themeAuto,
+                  light: dictionary.themeLight,
+                  dark: dictionary.themeDark,
+                }}
               />
+              <div className="min-w-0">
+                <LocaleSwitcher
+                  locale={locale}
+                  pathname="/"
+                  searchParams={Object.fromEntries(Object.entries(resolvedSearchParams).filter(([key]) => key !== "mode"))}
+                />
+              </div>
             </div>
           </div>
 
-          <div className="max-w-3xl">
-              <p className="theme-eyebrow text-sm uppercase tracking-[0.3em]">
-                {dictionary.archiveLabel}
-              </p>
-              <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-5xl">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-10">
+            <div className="max-w-3xl">
+              <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-5xl lg:text-[3.35rem] lg:leading-[1.08]">
                 {dictionary.siteTitle}
               </h1>
-              <p className="mt-4 text-sm leading-6 text-stone-400">{dictionary.siteDescription}</p>
-              <dl className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-stone-400">
-                <div className="inline-flex items-center gap-2">
-                  <dt className="text-stone-500">{dictionary.archived}</dt>
-                  <dd className="font-medium text-stone-100">{allWallpapers.length}</dd>
-                </div>
-                <div className="inline-flex items-center gap-2">
-                  <dt className="text-stone-500">{dictionary.latest}</dt>
-                  <dd className="font-medium text-stone-100">{latestDate}</dd>
-                </div>
-              </dl>
-          </div>
+              <p className="mt-3.5 max-w-2xl text-sm leading-relaxed text-stone-400 sm:text-[0.9375rem]">
+                {dictionary.siteDescription}
+              </p>
+            </div>
 
-        </section>
+            <dl className="editorial-metrics-ledger w-fit max-w-full shrink-0">
+              <div className="editorial-metrics-cell">
+                <dt className="text-[0.6875rem] font-medium uppercase tracking-[0.14em] text-stone-500">
+                  {dictionary.archived}
+                </dt>
+                <dd
+                  data-display-text="true"
+                  className="text-xl font-semibold tabular-nums tracking-tight text-stone-100 sm:text-2xl"
+                >
+                  {allWallpapers.length.toLocaleString(locale)}
+                </dd>
+              </div>
+              <div className="editorial-metrics-cell">
+                <dt className="text-[0.6875rem] font-medium uppercase tracking-[0.14em] text-stone-500">
+                  {dictionary.latest}
+                </dt>
+                <dd className="text-sm font-medium tabular-nums text-stone-100 sm:text-base">
+                  {latestDate}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </header>
 
         <WaterfallFilters
           locale={locale}

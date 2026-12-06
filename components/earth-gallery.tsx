@@ -36,6 +36,15 @@ function location(longitude: number, latitude: number) {
   return new THREE.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), -Math.cos(lat) * Math.sin(lon));
 }
 
+function realTimeSunDirection(date = new Date()) {
+  const startOfYear = Date.UTC(date.getUTCFullYear(), 0, 0);
+  const dayOfYear = (date.getTime() - startOfYear) / 86_400_000;
+  const declination = -23.44 * Math.cos((2 * Math.PI / 365) * (dayOfYear + 10));
+  const utcHours = date.getUTCHours() + date.getUTCMinutes() / 60 + date.getUTCSeconds() / 3600;
+  const subSolarLon = (12 - utcHours) * 15;
+  return location(subSolarLon, declination);
+}
+
 function findAlbumForImage(imageId: string, albums: Album[], spaceAlbums: Album[]) {
   return albums.find(album => album.coordinateType === "precise" && album.images.some(image => image.id === imageId))
     ?? spaceAlbums.find(album => album.images.some(image => image.id === imageId))
@@ -77,6 +86,18 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
   const canReturn = useRef(false);
   const orbitCards = useRef(new Map<string, HTMLButtonElement>());
   const spaceLabel = { zh: "太空图集", en: "Space collections", es: "Colecciones del espacio", fr: "Collections spatiales", de: "Weltraumgalerien", ja: "宇宙の写真集", ko: "우주 사진집" }[locale];
+  const controlLabels = {
+    zh: { group: "地球视图控制", zoomIn: "放大", zoomOut: "缩小", reset: "重置视角", realTimeSun: "实时昼夜光照" },
+    en: { group: "Earth view controls", zoomIn: "Zoom in", zoomOut: "Zoom out", reset: "Reset view", realTimeSun: "Real-time day & night" },
+    es: { group: "Controles de vista", zoomIn: "Acercar", zoomOut: "Alejar", reset: "Restablecer vista", realTimeSun: "Día y noche en tiempo real" },
+    fr: { group: "Contrôles de la vue", zoomIn: "Zoomer", zoomOut: "Dézoomer", reset: "Réinitialiser la vue", realTimeSun: "Jour et nuit en temps réel" },
+    de: { group: "Ansichtssteuerung", zoomIn: "Vergrößern", zoomOut: "Verkleinern", reset: "Ansicht zurücksetzen", realTimeSun: "Echtzeit-Tag & Nacht" },
+    ja: { group: "地球ビュー操作", zoomIn: "拡大", zoomOut: "縮小", reset: "視点をリセット", realTimeSun: "リアルタイム昼夜" },
+    ko: { group: "지구 보기 제어", zoomIn: "확대", zoomOut: "축소", reset: "시점 초기화", realTimeSun: "실시간 낮과 밤" },
+  }[locale];
+  const [realTimeSun, setRealTimeSun] = useState(false);
+  const realTimeSunRef = useRef(false);
+  const requestRedrawRef = useRef<(() => void) | null>(null);
   const stage = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const markers = useRef(new Map<string, HTMLButtonElement>());
@@ -274,7 +295,8 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
         void main() {
           // NASA's complete 2:1 celestial map wraps seamlessly around the viewer.
           vec3 starlight = texture2D(skyMap, skyUv).rgb;
-          gl_FragColor = vec4(starlight * 0.22 * pow(skyOpacity, 2.2), 1.0);
+          vec3 graded = pow(max(starlight, vec3(0.0)), vec3(1.06)) * 0.28;
+          gl_FragColor = vec4(graded * pow(skyOpacity, 2.2), 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -286,9 +308,10 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
     scene.add(sky);
     let skyTexture: THREE.Texture | null = null;
     let skyFadeStarted: number | null = null;
-    const geometry = new THREE.SphereGeometry(1, 192, 128);
-    // Keep ocean glints faint and contained instead of a broad white hotspot.
-    const material = new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 80, specular: 0x111820 });
+    const geometry = new THREE.SphereGeometry(1, 128, 96);
+    const shellGeometry = new THREE.SphereGeometry(1, 64, 48);
+    // Keep ocean glints crisp and contained, paired with grazing sky Fresnel below.
+    const material = new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 68, specular: 0x1b2838 });
     scene.add(new THREE.Mesh(geometry, material));
     scene.add(new THREE.AmbientLight(0xb6c7e0, 0.14));
     const sunlight = new THREE.DirectionalLight(0xfff8ee, 2.5);
@@ -377,10 +400,43 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
           #include <colorspace_fragment>
         }`,
     });
-    const atmosphere = new THREE.Mesh(geometry, atmosphereMaterial);
+    const atmosphere = new THREE.Mesh(shellGeometry, atmosphereMaterial);
     atmosphere.scale.setScalar(1.025);
     atmosphere.renderOrder = 2;
     scene.add(atmosphere);
+    // Soft outer Rayleigh limb halo that wraps the lit horizon and fades cleanly into space.
+    const outerGlowMaterial = new THREE.ShaderMaterial({
+      uniforms: { sunDirection: { value: new THREE.Vector3() } },
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      side: THREE.BackSide,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `varying vec3 glowNormal; varying vec3 glowWorld;
+        void main() {
+          vec4 world = modelMatrix * vec4(position, 1.0);
+          glowWorld = world.xyz;
+          glowNormal = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * world;
+        }`,
+      fragmentShader: `uniform vec3 sunDirection; varying vec3 glowNormal; varying vec3 glowWorld;
+        void main() {
+          vec3 n = normalize(glowNormal);
+          vec3 viewDir = normalize(cameraPosition - glowWorld);
+          float rim = clamp(dot(-n, viewDir) / 0.37, 0.0, 1.0);
+          float falloff = pow(rim, 3.0);
+          float sunLit = smoothstep(-0.26, 0.45, dot(n, sunDirection));
+          vec3 skyBlue = vec3(0.24, 0.56, 0.98);
+          float intensity = falloff * sunLit * 0.36;
+          gl_FragColor = vec4(skyBlue * intensity, intensity);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    });
+    const outerGlow = new THREE.Mesh(shellGeometry, outerGlowMaterial);
+    outerGlow.scale.setScalar(1.075);
+    outerGlow.renderOrder = 3;
+    scene.add(outerGlow);
     const texturePath = renderer.capabilities.maxTextureSize >= 8192 && window.innerWidth >= 768
       ? "/maps/earth-day-8k.jpg"
       : "/maps/earth-day-4k.jpg";
@@ -457,17 +513,23 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
       return detail;
     };
     material.normalMap = loadDetail("/maps/earth-normal.jpg");
-    material.normalScale.set(.45, .45);
+    material.normalScale.set(.65, .65);
     material.specularMap = loadDetail("/maps/earth-specular.jpg");
 
     const cloudRadius = 1.004;
     const cloudReady = { value: 0 };
+    const nightReady = { value: 0 };
     const cloudTexture = loadDetail("/maps/earth-clouds.webp", () => {
       clouds.visible = true;
       cloudReady.value = 1;
       container.dataset.cloudsReady = "true";
     });
     cloudTexture.wrapS = THREE.RepeatWrapping;
+    const nightTexture = loadDetail("/maps/earth-night-4k.jpg", () => {
+      nightTexture.colorSpace = THREE.SRGBColorSpace;
+      nightReady.value = 1;
+    });
+    nightTexture.colorSpace = THREE.SRGBColorSpace;
     const cloudMaterial = new THREE.MeshPhongMaterial({
       color: 0xffffff,
       alphaMap: cloudTexture,
@@ -477,7 +539,7 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
       shininess: 0,
       specular: 0x000000,
     });
-    const clouds = new THREE.Mesh(geometry, cloudMaterial);
+    const clouds = new THREE.Mesh(shellGeometry, cloudMaterial);
     clouds.visible = false;
     clouds.scale.setScalar(cloudRadius);
     clouds.renderOrder = 1;
@@ -489,6 +551,8 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
       cloudReady,
       cloudOffset: { value: 0 },
       cloudSun: { value: sunlight.position.clone().normalize() },
+      nightMap: { value: nightTexture },
+      nightReady,
     };
     material.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, cloudUniforms);
@@ -502,12 +566,15 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
         uniform float cloudReady;
         uniform float cloudOffset;
         uniform vec3 cloudSun;
+        uniform sampler2D nightMap;
+        uniform float nightReady;
         varying vec3 earthWorldPosition;
       ` + shader.fragmentShader;
       shader.fragmentShader = shader.fragmentShader.replace("#include <lights_fragment_end>", `
         #include <lights_fragment_end>
         vec3 surfacePoint = normalize(earthWorldPosition);
         float sunHeight = dot(surfacePoint, cloudSun);
+        float transmission = 1.0;
         if (sunHeight > 0.0) {
           float travel = -sunHeight + sqrt(sunHeight * sunHeight + ${cloudRadius * cloudRadius - 1});
           vec3 cloudPoint = normalize(surfacePoint + cloudSun * travel);
@@ -516,13 +583,28 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
             0.5 + asin(clamp(cloudPoint.y, -1.0, 1.0)) / 3.14159265
           );
           float shadow = texture2D(cloudMap, cloudUv).g * cloudReady;
-          float transmission = 1.0 - smoothstep(0.06, 0.85, shadow) * 0.42;
+          transmission = 1.0 - smoothstep(0.06, 0.85, shadow) * 0.42;
           reflectedLight.directDiffuse *= transmission;
           reflectedLight.directSpecular *= transmission;
         }
+        float nightMask = smoothstep(0.06, -0.22, sunHeight) * nightReady;
+        if (nightMask > 0.001) {
+          vec3 cityLights = texture2D(nightMap, vMapUv).rgb;
+          vec2 nightCloudUv = vec2(
+            fract(0.5 + atan(-surfacePoint.z, surfacePoint.x) / 6.2831853 - cloudOffset),
+            0.5 + asin(clamp(surfacePoint.y, -1.0, 1.0)) / 3.14159265
+          );
+          float nightCloud = texture2D(cloudMap, nightCloudUv).g * cloudReady;
+          float cloudVeil = 1.0 - smoothstep(0.15, 0.9, nightCloud) * 0.55;
+          totalEmissiveRadiance += cityLights * vec3(1.12, 0.94, 0.72) * nightMask * cloudVeil * 1.15;
+        }
+        vec3 earthViewDir = normalize(cameraPosition - earthWorldPosition);
+        float fresnel = pow(1.0 - clamp(dot(surfacePoint, earthViewDir), 0.0, 1.0), 3.2);
+        float dayMask = smoothstep(-0.08, 0.32, sunHeight);
+        reflectedLight.indirectDiffuse += vec3(0.075, 0.165, 0.29) * fresnel * specularStrength * dayMask * transmission;
       `);
     };
-    material.customProgramCacheKey = () => "earth-cloud-shadows-v1";
+    material.customProgramCacheKey = () => "earth-cloud-shadows-night-v1";
     let lastCloudFrame = performance.now();
 
     const points = albums.filter(a => a.coordinates).map(album => ({
@@ -567,6 +649,7 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
       dirty = true;
     });
     resize.observe(container);
+    requestRedrawRef.current = () => { dirty = true; };
 
     function draw(time: number) {
       frame = 0;
@@ -706,12 +789,17 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
           container?.setAttribute("data-sky-rotation", skyEuler.y.toFixed(6));
           lastSkyReport = time;
         }
-        // Side lighting leaves a shaded crescent at screen lower-right.
-        // Keep this direction relative to the camera throughout globe rotation.
-        sunlight.position.set(-.7, .8, 1).normalize()
-          .applyQuaternion(camera.quaternion).multiplyScalar(12);
+        if (realTimeSunRef.current) {
+          sunlight.position.copy(realTimeSunDirection()).multiplyScalar(12);
+        } else {
+          // Side lighting leaves a shaded crescent at screen lower-right.
+          // Keep this direction relative to the camera throughout globe rotation.
+          sunlight.position.set(-.7, .8, 1).normalize()
+            .applyQuaternion(camera.quaternion).multiplyScalar(12);
+        }
         cloudUniforms.cloudSun.value.copy(sunlight.position).normalize();
         atmosphereMaterial.uniforms.sunDirection.value.copy(cloudUniforms.cloudSun.value);
+        outerGlowMaterial.uniforms.sunDirection.value.copy(cloudUniforms.cloudSun.value);
         renderer.render(scene, camera);
         if (updateMarkers) {
           const orbitLayout = spaceOrbitLayout(width, height, actual.distance);
@@ -866,9 +954,11 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
       canvasElement.removeEventListener("webglcontextlost", lost);
       surface.dispose();
       geometry.dispose();
+      shellGeometry.dispose();
       material.dispose();
       atmosphereMaterial.dispose();
       cloudMaterial.dispose();
+      outerGlowMaterial.dispose();
       for (const detail of detailTextures) detail.dispose();
       starGeometry.dispose();
       starMaterial.dispose();
@@ -876,6 +966,7 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
       skyGeometry.dispose();
       skyMaterial.dispose();
       renderer.dispose();
+      requestRedrawRef.current = null;
     };
   }, [albums, spaceAlbums, retry, router]);
 
@@ -1112,12 +1203,54 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
       <BackArrowIcon />
       {{ zh: "返回", en: "Back", es: "Volver", fr: "Retour", de: "Zurück", ja: "戻る", ko: "뒤로" }[locale]}
     </button>
+    {!lightbox && !error && <div className="earth-controls" role="group" aria-label={controlLabels.group}>
+      <button type="button" aria-label={controlLabels.zoomIn} title={`${controlLabels.zoomIn} (+)`} onClick={() => {
+        if (flight.current) return;
+        lastActivity.current = performance.now();
+        inertia.current.reset();
+        zoomAnchor.current = null;
+        view.current.distance = THREE.MathUtils.clamp(view.current.distance * 0.82, EARTH_MIN_DISTANCE, EARTH_MAX_DISTANCE);
+      }}>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" /></svg>
+      </button>
+      <button type="button" aria-label={controlLabels.zoomOut} title={`${controlLabels.zoomOut} (-)`} onClick={() => {
+        if (flight.current) return;
+        lastActivity.current = performance.now();
+        inertia.current.reset();
+        zoomAnchor.current = null;
+        view.current.distance = THREE.MathUtils.clamp(view.current.distance * 1.22, EARTH_MIN_DISTANCE, EARTH_MAX_DISTANCE);
+      }}>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9" /></svg>
+      </button>
+      <span className="earth-controls-divider" aria-hidden="true" />
+      <button type="button" aria-label={controlLabels.reset} title={controlLabels.reset} onClick={() => {
+        if (flight.current) return;
+        lastActivity.current = performance.now();
+        inertia.current.reset();
+        zoomAnchor.current = null;
+        Object.assign(view.current, initialView);
+      }}>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8a4.5 4.5 0 1 0 1.3-3.2L3.5 6m0-2.5V6H6" /></svg>
+      </button>
+      <span className="earth-controls-divider" aria-hidden="true" />
+      <button type="button" aria-pressed={realTimeSun} aria-label={controlLabels.realTimeSun} title={controlLabels.realTimeSun} onClick={() => {
+        const next = !realTimeSunRef.current;
+        realTimeSunRef.current = next;
+        setRealTimeSun(next);
+        lastActivity.current = performance.now();
+        requestRedrawRef.current?.();
+      }}>
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M10.8 2.4a5.6 5.6 0 1 0 2.8 10.3A6 6 0 0 1 10.8 2.4Z" />
+        </svg>
+      </button>
+    </div>}
     <div className="earth-orbit" aria-label={spaceLabel}>
       {spaceAlbums.map(album => <button type="button" hidden key={album.id} className="earth-orbit-card"
         ref={element => { if (element) orbitCards.current.set(album.id, element); else orbitCards.current.delete(album.id); }}
         aria-label={`${album.label} · ${album.count} ${zh ? "张壁纸" : "wallpapers"}`} aria-pressed={selected?.id === album.id}
         aria-controls={selected?.id === album.id ? "earth-collection" : undefined} onClick={() => choose(album)}>
-        <span className="earth-orbit-cover"><Image src={album.images[0].image} alt="" width={256} height={176} sizes="(max-width:640px) 64px, 88px" draggable={false} /></span>
+        <span className="earth-orbit-cover"><Image src={album.images[0].image} alt="" width={256} height={176} sizes="(max-width:640px) 64px, 88px" draggable={false} loading="lazy" /></span>
         <span className="earth-orbit-caption"><span>{album.label}</span><span>{album.count}</span></span>
       </button>)}
     </div>
@@ -1152,7 +1285,7 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
         {album.count > 1 && album.images[1] && <span className="earth-location-stack earth-location-stack-middle" aria-hidden="true">
           <Image src={resizeBingImage(album.images[1].image, 192, 136)} alt="" width={192} height={136} sizes="(max-width:640px) 80px, 96px" draggable={false} loading="lazy" />
         </span>}
-        <Image src={resizeBingImage(album.images[0].image, 192, 136)} alt="" width={192} height={136} sizes="(max-width:640px) 80px, 96px" draggable={false} />
+        <Image src={resizeBingImage(album.images[0].image, 192, 136)} alt="" width={192} height={136} sizes="(max-width:640px) 80px, 96px" draggable={false} loading="lazy" />
         <span className="earth-location-count"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="2" width="9" height="9" rx="2"/>{album.count > 1 && <path d="M11 14H4a2 2 0 0 1-2-2V5"/>}</svg>{album.count}</span>
         <span className="earth-location-label">{album.label}</span>
       </span>}

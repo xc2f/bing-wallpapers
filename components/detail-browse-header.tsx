@@ -11,7 +11,7 @@ import { localeLabels, locales, localizePath, type Locale } from "@/lib/i18n";
 import { useDetailBrowse } from "@/components/detail-browse-context";
 function LocaleSwitcher({ locale, languagePaths }: { locale: Locale; languagePaths: Record<Locale, string> }) {
   const { searchParams } = useDetailBrowse();
-  return <nav className="theme-locale-switcher flex flex-wrap items-center gap-1.5 text-xs tracking-[0.08em] text-stone-400">
+  return <nav className="theme-locale-switcher editorial-locale-tray text-xs tracking-[0.06em] text-stone-400">
     {locales.map((option) => {
       const params = new URLSearchParams(searchParams);
       params.delete("mode");
@@ -19,7 +19,7 @@ function LocaleSwitcher({ locale, languagePaths }: { locale: Locale; languagePat
       const path = languagePaths[option];
       const href = path.includes("/wallpaper/") && params.size ? `${path}?${params}` : path;
       return <Link key={option} href={href} prefetch={false} replace
-        className={`theme-locale-switcher-link inline-flex min-h-9 min-w-[2rem] items-center justify-center px-1.5 py-1 text-center sm:min-h-7 ${option === locale ? "theme-locale-switcher-link-active text-amber-300" : "theme-button-hover rounded-md transition hover:text-white"}`}>
+        className={`theme-locale-switcher-link inline-flex min-h-8 min-w-[2.1rem] items-center justify-center px-2 py-1 text-center sm:min-h-7 ${option === locale ? "theme-locale-switcher-link-active text-amber-300" : "theme-button-hover hover:text-white"}`}>
         {localeLabels[option]}
       </Link>;
     })}
@@ -53,7 +53,7 @@ export default function DetailBrowseHeader({ languagePaths, imageId }: { languag
     return () => window.removeEventListener("popstate", saveReturnImageOrigin);
   }, [currentLocale, fromEarth]);
   return (
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="editorial-topbar flex flex-wrap items-center justify-between gap-3">
               <SmartBackButton
                 fallbackHref={backHref}
                 label={backToFavorites ? favoriteLabels[currentLocale].backToFavorites : dictionary.detailBack}
@@ -85,7 +85,7 @@ export default function DetailBrowseHeader({ languagePaths, imageId }: { languag
                   }
                 }}
               />
-              <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-3">
+              <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2.5">
               <EarthGalleryLink locale={currentLocale} imageId={imageId} />
               <ThemeSwitcher
                 labels={{

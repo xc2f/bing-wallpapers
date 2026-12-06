@@ -22,7 +22,7 @@ export default async function FavoritesPage({ params }: PageProps) {
   if (!isValidLocale(locale)) notFound();
   const dictionary = getDictionary(locale);
   return (
-    <main className="bg-stone-950 px-4 pb-10 pt-5 text-stone-100 sm:px-6 sm:pt-6 lg:px-8">
+    <main className="editorial-page-shell min-h-screen px-4 pb-12 pt-5 text-stone-100 sm:px-6 sm:pt-7 lg:px-8">
       <ScrollToTopButton label={dictionary.backToTop} />
       <FavoritesGallery locale={locale} site={{
         name: dictionary.siteTitle,

@@ -31,7 +31,7 @@ export default function LocaleSwitcher({
   const detailSsd = targetPath.match(/^\/wallpaper\/([^/]+)$/)?.[1];
 
   return (
-    <nav className="theme-locale-switcher flex flex-wrap items-center gap-1.5 text-xs tracking-[0.08em] text-stone-400">
+    <nav className="theme-locale-switcher editorial-locale-tray text-xs tracking-[0.06em] text-stone-400">
       {locales.map((option) => {
         const isActive = option === locale;
         const targetQuery = new URLSearchParams(query);
@@ -48,8 +48,8 @@ export default function LocaleSwitcher({
             href={href}
             prefetch={false}
             replace
-            className={`theme-locale-switcher-link inline-flex min-h-9 min-w-[2rem] items-center justify-center px-1.5 py-1 text-center sm:min-h-7 ${
-              isActive ? "theme-locale-switcher-link-active text-amber-300" : "theme-button-hover rounded-md transition hover:text-white"
+            className={`theme-locale-switcher-link inline-flex min-h-8 min-w-[2.1rem] items-center justify-center px-2 py-1 text-center sm:min-h-7 ${
+              isActive ? "theme-locale-switcher-link-active text-amber-300" : "theme-button-hover hover:text-white"
             }`}
           >
             {localeLabels[option]}

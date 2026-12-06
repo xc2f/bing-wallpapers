@@ -61,7 +61,7 @@ export default function FavoriteButton({ wallpaper, locale, controlClass }: {
         title={`${saved ? labels.remove : labels.toggle} (F)`}
         disabled={!ready || !available}
         onClick={toggleFavorite}
-        className={controlClass ?? "inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[rgb(var(--theme-overlay-rgb)/0.06)] px-3 py-2 text-sm font-medium transition hover:bg-[rgb(var(--theme-overlay-rgb)/0.1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--theme-accent-text-rgb))] disabled:opacity-40 aria-pressed:text-[rgb(var(--theme-accent-text-rgb))]"}
+        className={controlClass ?? "inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[rgb(var(--theme-overlay-rgb)/0.055)] px-3 py-2 text-sm font-medium transition hover:bg-[rgb(var(--theme-overlay-rgb)/0.1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--theme-accent-text-rgb))] disabled:opacity-40 aria-pressed:bg-[rgb(var(--theme-accent-surface-rgb)/0.14)] aria-pressed:text-[rgb(var(--theme-accent-text-rgb))]"}
       >
         <FavoriteIcon saved={saved} />
         {!controlClass && labels.toggle}

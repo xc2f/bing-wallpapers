@@ -9,8 +9,8 @@ const nextConfig: NextConfig = {
   webpack(config, { dev, webpack }) {
     if (!dev) {
       config.plugins.push(new webpack.NormalModuleReplacementPlugin(
-        /^@\/db\/media_contents\.json$/,
-        resolve("db/media_contents.runtime.json"),
+        /^@\/lib\/archive-data$/,
+        resolve("lib/archive-data.runtime.ts"),
       ));
     }
     return config;

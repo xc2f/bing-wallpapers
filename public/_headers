@@ -5,3 +5,6 @@
 
 /detail-index/*
   Cache-Control: public,max-age=31536000,immutable
+
+/maps/*
+  Cache-Control: public,max-age=604800,stale-while-revalidate=2592000

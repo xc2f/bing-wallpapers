@@ -104,21 +104,26 @@ export default function FavoritesGallery({ locale, site }: { locale: Locale; sit
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-4 sm:space-y-5">
-      <header className="space-y-3">
-        <SmartBackButton fallbackHref={localizePath(locale)} label={dictionary.detailBack} scroll />
-        <div className="flex flex-col items-start gap-3 md:flex-row md:justify-between md:gap-6">
-          <div className="min-w-0 space-y-3">
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h1 className="min-w-0 break-words text-3xl font-semibold tracking-tight text-white sm:text-4xl">{labels.page}</h1>
+    <div className="mx-auto w-full max-w-7xl space-y-6 sm:space-y-8">
+      <header className="space-y-5">
+        <div className="editorial-topbar flex items-center justify-between gap-3">
+          <SmartBackButton fallbackHref={localizePath(locale)} label={dictionary.detailBack} scroll />
+          <p className="theme-eyebrow hidden text-xs uppercase tracking-[0.26em] sm:block">
+            {dictionary.archiveLabel}
+          </p>
+        </div>
+        <div className="flex flex-col items-start gap-4 md:flex-row md:items-end md:justify-between md:gap-6">
+          <div className="min-w-0 space-y-2.5">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <h1 className="min-w-0 break-words text-3xl font-semibold tracking-tight text-white sm:text-5xl">{labels.page}</h1>
               {ready && available && cards.length > 0 && (
-                <span className="whitespace-nowrap text-sm tabular-nums text-stone-400">
+                <span className="filter-selection-count inline-flex min-h-7 items-center whitespace-nowrap rounded-full px-3 text-xs font-semibold tabular-nums">
                   {taxonomyUiLabel(cards.length === 1 ? "galleryCountOne" : "galleryCount", locale)
                     .replace("{count}", cards.length.toLocaleString(locale))}
                 </span>
               )}
             </div>
-            <p className="text-sm leading-relaxed text-stone-400">{labels.localStorageNote}</p>
+            <p className="max-w-2xl text-sm leading-relaxed text-stone-400">{labels.localStorageNote}</p>
           </div>
           {available && <FavoritesBackupControls locale={locale} favorites={favorites} ready={ready} site={site} importButtonRef={importButtonRef} />}
         </div>
@@ -131,19 +136,19 @@ export default function FavoritesGallery({ locale, site }: { locale: Locale; sit
       ) : cards.length ? (
         <>
           <ScrollRestorer storageKey={localizePath(locale, "/favorites")} />
-          <ul ref={grid} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul ref={grid} className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {cards.map(({ original, wallpaper }) => (
-              <li key={favoriteKey(original)} className="rounded-[1.15rem] bg-[rgb(var(--theme-overlay-rgb)/0.04)]">
+              <li key={favoriteKey(original)} className="editorial-favorite-card overflow-hidden rounded-[1.25rem]">
                 <PreserveScrollLink href={localizePath(wallpaper.locale, `/wallpaper/${wallpaper.ssd}?favoritesLocale=${locale}`)}
-                  className="group block rounded-t-[1.15rem] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--theme-accent-text-rgb))]">
+                  className="group block rounded-t-[1.25rem] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--theme-accent-text-rgb))]">
                   {wallpaper.previewUrl && (
-                    <div className="relative aspect-video overflow-hidden rounded-t-[1.15rem]">
-                      <Image src={wallpaper.previewUrl} alt="" fill sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" referrerPolicy="no-referrer" className="object-cover" />
+                    <div className="relative aspect-video overflow-hidden bg-stone-900">
+                      <Image src={wallpaper.previewUrl} alt="" fill sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" referrerPolicy="no-referrer" className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]" />
                     </div>
                   )}
-                  <h2 className="break-words px-4 pt-3 font-medium group-hover:underline group-focus-visible:underline">{wallpaper.title}</h2>
+                  <h2 className="break-words px-4 pt-3.5 text-base font-medium leading-snug text-white group-hover:underline group-focus-visible:underline">{wallpaper.title}</h2>
                 </PreserveScrollLink>
-                <div className="flex items-center justify-between gap-2 px-4 pb-2 text-xs tabular-nums text-stone-400">
+                <div className="flex items-center justify-between gap-2 px-4 pb-2.5 pt-1 text-xs tabular-nums text-stone-400">
                   <span>{formatArchiveDate(locale, wallpaper.ssd)}</span>
                   <button type="button" aria-label={`${labels.remove} · ${wallpaper.title}`} title={labels.remove}
                     className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-[rgb(var(--theme-accent-text-rgb))] transition hover:bg-[rgb(var(--theme-overlay-rgb)/0.08)] focus-visible:outline focus-visible:outline-2"
@@ -156,9 +161,12 @@ export default function FavoritesGallery({ locale, site }: { locale: Locale; sit
           </ul>
         </>
       ) : (
-        <div role="status" className="rounded-[1.15rem] bg-[rgb(var(--theme-overlay-rgb)/0.04)] px-4 py-5 sm:px-5">
-          <p className="text-sm font-semibold text-stone-100">{labels.emptyTitle}</p>
-          <p className="mt-1 text-sm leading-relaxed text-stone-400">{labels.empty}</p>
+        <div role="status" className="editorial-favorite-card flex flex-col items-center justify-center rounded-[1.5rem] px-6 py-12 text-center">
+          <div className="mb-3 inline-flex size-12 items-center justify-center rounded-full bg-[rgb(var(--theme-accent-surface-rgb)/0.12)] text-[rgb(var(--theme-accent-text-rgb))]">
+            <FavoriteIcon />
+          </div>
+          <p className="text-base font-semibold text-stone-100">{labels.emptyTitle}</p>
+          <p className="mt-1.5 max-w-md text-sm leading-relaxed text-stone-400">{labels.empty}</p>
         </div>
       )}
     </div>

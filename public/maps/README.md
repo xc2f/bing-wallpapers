@@ -26,6 +26,8 @@ License: public domain (https://www.naturalearthdata.com/about/terms-of-use/).
 
 `earth-day-preview.jpg`: 1024 × 512 compressed derivative of the Solar System Scope 8K day map (same CC BY 4.0 attribution above). Preloaded for the first frame; the 4K/8K surface and optional cloud/relief maps load after the globe is visible.
 
+`earth-night-4k.jpg`: 4096 × 2048 resized derivative of the Solar System Scope 8K Earth night map (CC BY 4.0, https://www.solarsystemscope.com/textures/ ; download mirror: https://media.huira.space/data/textures/solar_system/8k_earth_nightmap.jpg). Loaded lazily after the globe appears to illuminate cities on the shaded side of the Earth.
+
 ## Full-sky star background
 
 `nasa-starmap-2k.webp` (2048 × 1024) and `nasa-starmap-4k.webp` (4096 × 2048): derivatives of NASA SVS **Deep Star Maps 2020**, celestial-coordinate plate carrée projection. Source: https://svs.gsfc.nasa.gov/4851/ ; original: https://svs.gsfc.nasa.gov/vis/a000000/a004800/a004851/starmap_2020_4k.exr . Linear HDR RGB was clipped to the display range, converted to sRGB and compressed to WebP for web delivery. Loaded locally at low priority after the globe appears. The full sphere supports continuous slow movement without a photograph's crop boundaries.

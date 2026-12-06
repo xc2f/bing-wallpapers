@@ -2,7 +2,7 @@ import { localizeBingMapLabel, normalizeArchiveMapLocation, parseBingMapLocation
 import { searchWallpapers } from "@/lib/wallpaper-search";
 export { searchWallpapers, getSearchHighlightTerms, hasWallpaperSearchMatch } from "@/lib/wallpaper-search";
 import { filterWallpapersByTaxonomy, getImageTaxonomy } from "@/lib/image-taxonomy";
-import data from "@/db/media_contents.json";
+import { getFallbackMapLocation, getKnownArchiveIds, getLocaleWallpapersRaw } from "@/lib/archive-data";
 import { getWallpaperFilters, wallpaperFilterKeys, type WallpaperFilters } from "@/lib/wallpaper-filters";
 import { defaultLocale, type Locale } from "@/lib/i18n";
 
@@ -41,19 +41,25 @@ export interface WallpaperItem {
   };
 }
 
-interface WallpaperArchive {
-  schemaVersion: 2;
-  defaultLocale: Locale;
-  fallbackLocale: Locale;
-  mediaContents: Record<Locale, WallpaperItem[]>;
-}
-
-const wallpaperArchive = data as WallpaperArchive;
 function archiveDateKey(ssd: string) {
   return /^\d{8}(?:_|$)/.test(ssd) ? ssd.slice(0, 8) : ssd;
 }
 
 export function selectWallpaperRecords(items: WallpaperItem[]) {
+  if (items.length <= 1) return items.slice();
+  // Fast-path already deduplicated, strictly descending prebuilt runtime arrays.
+  let alreadyPrepared = true;
+  let prevKey = archiveDateKey(items[0].Ssd);
+  for (let i = 1; i < items.length; i += 1) {
+    const key = archiveDateKey(items[i].Ssd);
+    if (key === prevKey || items[i - 1].Ssd <= items[i].Ssd) {
+      alreadyPrepared = false;
+      break;
+    }
+    prevKey = key;
+  }
+  if (alreadyPrepared) return items;
+
   const byDate = new Map<string, WallpaperItem>();
   // Select in one pass; only the final, deduplicated records need sorting.
   for (const item of items) {
@@ -62,11 +68,11 @@ export function selectWallpaperRecords(items: WallpaperItem[]) {
     const isAI = item.Translation?.generatedBy === "AI";
     const previousIsAI = previous?.Translation?.generatedBy === "AI";
     if (!previous || (previousIsAI && !isAI) ||
-        (isAI === previousIsAI && item.Ssd.localeCompare(previous.Ssd) >= 0)) {
+        (isAI === previousIsAI && item.Ssd >= previous.Ssd)) {
       byDate.set(key, item);
     }
   }
-  return [...byDate.values()].sort((a, b) => b.Ssd.localeCompare(a.Ssd));
+  return [...byDate.values()].sort((a, b) => (b.Ssd < a.Ssd ? -1 : b.Ssd > a.Ssd ? 1 : 0));
 }
 
 // Initialize only the requested language in each Worker isolate.
@@ -75,11 +81,10 @@ const archivesByLocale = new Map<Locale, {
   dates: Map<string, WallpaperItem>;
   indexes: Map<string, WallpaperItem>;
 }>();
-let knownArchiveIds: Set<string> | undefined;
 function getArchive(locale: Locale) {
   let archive = archivesByLocale.get(locale);
   if (!archive) {
-    const items = selectWallpaperRecords(wallpaperArchive.mediaContents[locale]);
+    const items = selectWallpaperRecords(getLocaleWallpapersRaw(locale));
     archive = {
       items,
       dates: new Map(items.map((item) => [archiveDateKey(item.Ssd), item])),
@@ -134,11 +139,8 @@ export function getWallpaperBySsd(ssd: string, locale: Locale = defaultLocale) {
   const archive = getArchive(locale);
   const exact = archive.indexes.get(ssd);
   if (exact) return exact;
-  knownArchiveIds ??= new Set(Object.values(wallpaperArchive.mediaContents).flatMap((items) => items.map((item) => item.Ssd)));
-  return knownArchiveIds.has(ssd) ? archive.dates.get(archiveDateKey(ssd)) : undefined;
+  return getKnownArchiveIds().has(ssd) ? archive.dates.get(archiveDateKey(ssd)) : undefined;
 }
-
-let mapLocationsByImage: Map<string, { location: MapLocation; title?: string }> | undefined;
 
 function getLocalMapLocation(wallpaper: WallpaperItem) {
   return normalizeArchiveMapLocation(wallpaper.MapLocation) ?? wallpaper.mapLocation ??
@@ -150,17 +152,7 @@ export function getWallpaperMapLocation(wallpaper: WallpaperItem) {
   if (localLocation || !wallpaper.imageId) return localLocation;
 
   // Bing sometimes provides map data for the same image in only one language.
-  if (!mapLocationsByImage) {
-    mapLocationsByImage = new Map();
-    for (const items of Object.values(wallpaperArchive.mediaContents)) {
-      for (const item of items) {
-        if (!item.imageId || mapLocationsByImage.has(item.imageId)) continue;
-        const location = getLocalMapLocation(item);
-        if (location) mapLocationsByImage.set(item.imageId, { location, title: item.ImageContent?.Title });
-      }
-    }
-  }
-  const source = mapLocationsByImage.get(wallpaper.imageId);
+  const source = getFallbackMapLocation(wallpaper.imageId);
   if (!source) return;
   const label = localizeBingMapLabel(source.location.label, source.title, wallpaper.ImageContent?.Title);
   return label ? { ...source.location, label } : source.location;
@@ -174,7 +166,7 @@ export function getTranslationSource(wallpaper: WallpaperItem, field?: "QuickFac
   if (translation.originalText) {
     return { Ssd: translation.sourceSsd, imageId: wallpaper.imageId, ImageContent: translation.originalText };
   }
-  return wallpaperArchive.mediaContents[translation.sourceLocale]?.find(
+  return getLocaleWallpapersRaw(translation.sourceLocale).find(
     (item) => item.Ssd === translation.sourceSsd && item.imageId === wallpaper.imageId
   );
 }

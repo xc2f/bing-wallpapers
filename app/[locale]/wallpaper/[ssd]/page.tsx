@@ -184,7 +184,7 @@ export default async function LocalizedWallpaperDetailPage({ params }: {
           href={previewUrl}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex min-h-11 min-w-0 items-center justify-center break-words rounded-full bg-[rgb(var(--theme-overlay-rgb)/0.06)] px-2 py-2 text-center text-sm font-medium text-[rgb(var(--theme-text-strong-rgb))] transition hover:bg-[rgb(var(--theme-overlay-rgb)/0.1)]"
+          className="inline-flex min-h-11 min-w-0 items-center justify-center break-words rounded-full bg-[rgb(var(--theme-overlay-rgb)/0.055)] px-3 py-2 text-center text-sm font-medium text-[rgb(var(--theme-text-strong-rgb))] transition hover:bg-[rgb(var(--theme-overlay-rgb)/0.1)]"
         >
           {dictionary.detailOpenPreview}
         </a>
@@ -218,25 +218,31 @@ export default async function LocalizedWallpaperDetailPage({ params }: {
           copyrightNotice: wallpaper.ImageContent?.Copyright,
         } } : {}),
       }} />
-      <main className="theme-detail-page px-4 pb-10 pt-5 text-stone-100 sm:px-6 sm:pt-10 lg:px-8">
+      <main className="theme-detail-page min-h-screen overflow-x-clip px-4 pb-12 pt-5 text-stone-100 sm:px-6 sm:pt-7 lg:px-8">
         <ScrollToTopButton label={dictionary.backToTop} />
-        <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 sm:gap-10">
-          <section className="flex flex-col gap-4 sm:-mb-2 sm:gap-6">
+        <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 sm:gap-9">
+          <section className="flex flex-col gap-5 sm:gap-6">
             <DetailBrowseHeader languagePaths={languagePaths} imageId={wallpaper.Ssd} />
 
-          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-3">
               <div className="w-full min-w-0">
-              <p className="theme-eyebrow text-sm uppercase tracking-[0.3em]">
-                {dictionary.detailLabel}
-              </p>
-              <h1 className="mt-3 w-full break-words text-3xl font-semibold tracking-tight text-white sm:text-5xl">
-                {title}
-              </h1>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <p className="theme-eyebrow text-xs uppercase tracking-[0.26em] sm:text-sm sm:tracking-[0.28em]">
+                    {dictionary.detailLabel}
+                  </p>
+                  <span aria-hidden="true" className="text-stone-600">/</span>
+                  <time className="text-xs font-medium tabular-nums text-stone-400 sm:text-sm">
+                    {formattedDate}
+                  </time>
+                </div>
+                <h1 className="mt-3 w-full break-words text-3xl font-semibold tracking-tight text-white sm:text-5xl lg:leading-[1.1]">
+                  {title}
+                </h1>
+              </div>
             </div>
-          </div>
           </section>
 
-          <section className="theme-detail-panel overflow-hidden rounded-3xl sm:rounded-[2rem] shadow-[0_30px_90px_rgba(0,0,0,0.3)] backdrop-blur-md">
+          <section className="theme-detail-panel overflow-hidden rounded-3xl sm:rounded-[2rem] backdrop-blur-md">
           <div className="relative bg-stone-900/58">
             {previewUrl ? (
               <DetailTransitionImage

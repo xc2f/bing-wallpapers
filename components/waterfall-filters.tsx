@@ -1,6 +1,6 @@
 import FilterBar from "@/components/filter-bar";
 import TaxonomyBrowser from "@/components/taxonomy-browser";
-import { filterWallpapersByDate, getDateParts, type WallpaperItem } from "@/lib/archive";
+import { getDateParts, getFilteredWallpapers, type WallpaperItem } from "@/lib/archive";
 import { getDictionary, type Locale } from "@/lib/i18n";
 import { getSearchExamples } from "@/lib/search-examples";
 import { taxonomyLabel } from "@/lib/taxonomy-labels";
@@ -62,7 +62,7 @@ export default function WaterfallFilters({ locale, filters, allWallpapers, items
     initialMonth={month}
     yearOptions={yearOptions}
     yearToMonths={yearToMonths}
-    searchHelpExamples={getSearchExamples(filterWallpapersByDate(allWallpapers, year, month), locale)}
+    searchHelpExamples={getSearchExamples(year || month ? getFilteredWallpapers(locale, { year, month }) : allWallpapers, locale)}
     countryFilter={<TaxonomyBrowser items={items} locale={locale} filters={filters} fields={["country"]} />}
     taxonomyFilters={<TaxonomyBrowser items={items} locale={locale} filters={filters} fields={["category", "tag"]} />}
   />;
