@@ -45,7 +45,7 @@ test("the root URL negotiates localized Markdown and preserves archive filters",
   assert.match(response.headers.get("content-type") ?? "", /^text\/markdown\b/);
   assert.equal(response.headers.get("content-language"), "zh-CN");
   const body = await response.text();
-  assert.match(body, /^# Bing 壁纸档案馆/);
+  assert.match(body, /^# Bing 图库/);
   assert.equal(body.match(/\/zh\/wallpaper\//g)?.length, 1);
   assert.match(body, /20241224/);
 });

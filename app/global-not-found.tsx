@@ -6,7 +6,7 @@ import { detectLocaleFromAcceptLanguage, isValidLocale, localeCookieName } from 
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "404 | Bing Wallpapers Archive",
+  title: "404 | Bing Gallery",
   robots: { index: false, follow: true },
 };
 

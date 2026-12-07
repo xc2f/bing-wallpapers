@@ -7,15 +7,13 @@ import { THEME_COOKIE_KEY } from "@/lib/theme";
 
 export const siteMetadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "Bing Wallpapers Archive",
+  title: "Bing Gallery",
   description: "Browse locally archived Bing wallpapers.",
   icons: {
     icon: [
-      { url: "/favicon.ico" },
-      { url: "/favicon.svg", type: "image/svg+xml" },
-      { url: "/favicon.png", type: "image/png" },
+      { url: "/favicon.ico", sizes: "32x32" },
+      { url: "/favicon.svg?v=2", type: "image/svg+xml" },
     ],
-    shortcut: "/favicon.ico",
     apple: "/favicon.png",
   },
 };

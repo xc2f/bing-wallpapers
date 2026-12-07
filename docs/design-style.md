@@ -1,4 +1,4 @@
-# Bing Wallpapers Archive 设计风格
+# Bing Gallery (Bing 图库) 设计风格
 
 本文整理截至 2026-11-17 的界面实现，供新增页面、调整组件和设计评审使用。样式以当前源码为准，README 中的截图反映拍摄时的界面。
 

@@ -3,7 +3,7 @@ name: bing-wallpapers-design
 description: 在 bing-wallpapers 项目新增或修改页面、组件与样式时，延续现有摄影档案画廊的视觉风格、双主题和响应式交互；也用于检查界面风格一致性。
 ---
 
-# Bing Wallpapers 设计风格
+# Bing Gallery (Bing 图库) 设计风格
 
 在本仓库进行 UI 工作时，先阅读 [设计风格文档](../../docs/design-style.md)，再读取本次任务对应的组件和 `app/globals.css`。文档数值是当前实现的快照，冲突时核对源码；用户明确提出的改版要求优先，并同步更新受到影响的约定。
 

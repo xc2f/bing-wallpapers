@@ -1,4 +1,4 @@
-# Bing Wallpapers Archive
+# Bing Gallery (Bing 图库)
 
 A multilingual Bing wallpaper archive built with Next.js, TypeScript, and an external DB repository.
 

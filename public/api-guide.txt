@@ -1,4 +1,4 @@
-Bing Wallpapers Archive API
+Bing Gallery API
 
 GET /api/waterfall?locale=en&q=title%3Alake&page=1
 

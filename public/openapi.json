@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Bing Wallpapers Archive API",
+    "title": "Bing Gallery API",
     "version": "1.0.0",
     "description": "Search and browse the public wallpaper archive."
   },
