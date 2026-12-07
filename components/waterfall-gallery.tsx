@@ -755,7 +755,6 @@ export default function WaterfallGallery({
         }`}
       >
         <div aria-hidden={toolbarStuck} className={`flex items-center gap-2.5 text-sm text-stone-400 ${toolbarStuck ? "invisible" : ""}`}>
-          <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-[rgb(var(--theme-accent-solid-rgb))]" />
           <span className="text-stone-400">{taxonomyUiLabel(hasFilters ? "galleryMatched" : "galleryAll", locale)}</span>
           <span aria-hidden="true" className="text-stone-600">/</span>
           <span className="font-semibold tabular-nums text-stone-100">{countLabel}</span>
