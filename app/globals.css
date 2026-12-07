@@ -1963,6 +1963,12 @@ html[data-theme-resolved] .editorial-locale-tray .theme-locale-switcher-link-act
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
 }
 
+html[data-theme-resolved="dark"] .editorial-locale-tray .theme-locale-switcher-link-active,
+html[data-theme-resolved="dark"] .editorial-locale-tray .theme-locale-switcher-link-active:hover {
+  background: rgb(var(--theme-overlay-rgb) / 0.12);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 1px 3px rgb(0 0 0 / 0.2);
+}
+
 .editorial-metrics-ledger {
   display: inline-grid;
   grid-template-columns: repeat(2, minmax(0, auto));
