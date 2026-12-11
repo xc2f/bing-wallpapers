@@ -177,7 +177,7 @@ export default async function LocalizedWallpaperDetailPage({ params }: {
     </a>
   ) : null;
   const imageActions = (
-    <div className="grid grid-cols-2 gap-2.5">
+    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
       {downloadUrl && <OpenWallpaperLink href={downloadUrl} label={dictionary.detailOpenFull} />}
       {previewUrl ? (
         <a
