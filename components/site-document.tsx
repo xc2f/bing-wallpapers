@@ -9,12 +9,13 @@ export const siteMetadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: "Bing Gallery",
   description: "Browse locally archived Bing wallpapers.",
+  manifest: "/manifest.webmanifest",
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "32x32" },
       { url: "/favicon.svg?v=2", type: "image/svg+xml" },
     ],
-    apple: "/favicon.png",
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
 };
 
