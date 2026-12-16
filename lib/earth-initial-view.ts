@@ -2,6 +2,8 @@ import coordinates from "@/lib/country-coordinates.json";
 
 export interface EarthInitialView { lon: number; lat: number; distance: number }
 
+export const visitorCountryCookieName = "bing_earth_country";
+
 const countryPoints: Record<string, number[]> = {
   ...coordinates,
   HK: [114.16, 22.32],

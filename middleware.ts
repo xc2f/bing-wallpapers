@@ -7,6 +7,7 @@ import {
 } from "@/lib/i18n"
 import { acceptsMarkdown } from "@/lib/markdown-negotiation";
 import { apiDiscoveryLinks } from "@/lib/api-discovery";
+import { visitorCountryCookieName } from "@/lib/earth-initial-view";
 import { legacyWaterfallQuery } from "@/lib/wallpaper-filters";
 
 function getPreferredLocale(request: NextRequest): Locale {
@@ -38,6 +39,18 @@ function withLocaleCookie(request: NextRequest, response: NextResponse, locale: 
   return response;
 }
 
+function withVisitorCountryCookie(request: NextRequest, response: NextResponse) {
+  const country = request.headers.get("cf-ipcountry")?.trim().toUpperCase();
+  if (country && /^[A-Z]{2}$/.test(country) && request.cookies.get(visitorCountryCookieName)?.value !== country) {
+    response.cookies.set(visitorCountryCookieName, country, {
+      path: "/",
+      sameSite: "lax",
+      maxAge: 60 * 60 * 24,
+    });
+  }
+  return response;
+}
+
 function routeRequest(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const segments = pathname.split("/").filter(Boolean);
@@ -66,6 +79,9 @@ function routeRequest(request: NextRequest) {
       const response = NextResponse.next();
       // The prerender cache can replace Vary with the middleware value.
       response.headers.set("Vary", "Accept, RSC, Next-Router-State-Tree, Next-Router-Prefetch, Next-Router-Segment-Prefetch, Next-Url");
+      if (segments[1] === "earth") {
+        withVisitorCountryCookie(request, response);
+      }
       return withLocaleCookie(request, response, maybeLocale);
     }
     return withLocaleCookie(request, NextResponse.next(), maybeLocale);

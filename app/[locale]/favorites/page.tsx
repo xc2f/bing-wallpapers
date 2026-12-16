@@ -3,10 +3,16 @@ import { notFound } from "next/navigation";
 import FavoritesGallery from "@/components/favorites-gallery";
 import ScrollToTopButton from "@/components/scroll-to-top-button";
 import { favoriteLabels } from "@/lib/favorite-labels";
-import { getDictionary, isValidLocale, localizePath } from "@/lib/i18n";
+import { getDictionary, isValidLocale, locales, localizePath } from "@/lib/i18n";
 import { siteUrl } from "@/lib/seo";
 
 type PageProps = { params: Promise<{ locale: string }> };
+
+export const dynamicParams = false;
+
+export async function generateStaticParams() {
+  return locales.map((locale) => ({ locale }));
+}
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { locale } = await params;

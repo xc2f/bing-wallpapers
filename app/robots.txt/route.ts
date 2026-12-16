@@ -7,6 +7,7 @@ export function GET() {
     "User-agent: *",
     "Content-Signal: search=yes, ai-input=yes, ai-train=no",
     "Allow: /",
+    "Disallow: /*/earth?",
     "",
     `Sitemap: ${siteUrl("/sitemap.xml")}`,
     "",

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import BackArrowIcon from "@/components/back-arrow-icon";
 import { localizePath, type Locale } from "@/lib/i18n";
-import type { EarthInitialView } from "@/lib/earth-initial-view";
+import { earthInitialView, visitorCountryCookieName, type EarthInitialView } from "@/lib/earth-initial-view";
 import { resizeBingImage } from "@/lib/bing-image";
 import { createEarthZoomNavigation, EARTH_MIN_DISTANCE, EARTH_MAX_DISTANCE, type EarthZoomAnchor } from "@/lib/earth-navigation";
 import { earthRenderQuality } from "@/lib/earth-render-quality";
@@ -101,6 +101,7 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
   const stage = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const markers = useRef(new Map<string, HTMLButtonElement>());
+  const defaultView = useRef({ ...initialView });
   const view = useRef({ ...initialView });
   const renderedView = useRef({ ...initialView });
   const flight = useRef<EarthFlight | null>(null);
@@ -120,6 +121,15 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
   const [retry, setRetry] = useState(0);
 
   useIsomorphicLayoutEffect(() => {
+    try {
+      const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${visitorCountryCookieName}=([A-Z]{2})(?:;|$)`));
+      if (match) {
+        const visitorView = earthInitialView(match[1]);
+        defaultView.current = visitorView;
+        Object.assign(view.current, visitorView);
+        Object.assign(renderedView.current, visitorView);
+      }
+    } catch { /* Fall back to the default view when cookies are inaccessible. */ }
     try {
       const source = sessionStorage.getItem("earth-return-path");
       sessionStorage.removeItem("earth-return-path");
@@ -1228,7 +1238,7 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
         lastActivity.current = performance.now();
         inertia.current.reset();
         zoomAnchor.current = null;
-        Object.assign(view.current, initialView);
+        Object.assign(view.current, defaultView.current);
       }}>
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8a4.5 4.5 0 1 0 1.3-3.2L3.5 6m0-2.5V6H6" /></svg>
       </button>
