@@ -11,6 +11,6 @@ export function GET() {
       "service-doc": [{ href: siteUrl(apiDocumentation.path), type: apiDocumentation.type }],
     }],
   }, {
-    headers: { "Content-Type": apiCatalog.type },
+    headers: { "Content-Type": apiCatalog.contentType },
   });
 }

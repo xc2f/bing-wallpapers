@@ -1,7 +1,11 @@
 import { getFilteredWallpapers, getWallpaperBySsd } from "@/lib/archive";
 import { earthPageCopy, getEarthAlbums } from "@/lib/earth-albums";
 import { formatArchiveDate, getDictionary, htmlLangMap, isValidLocale, localizePath, type Locale } from "@/lib/i18n";
-import { acceptsMarkdown } from "@/lib/markdown-negotiation";
+import {
+  acceptsMarkdown,
+  CONTENT_SIGNAL_HEADER,
+  estimateMarkdownTokens,
+} from "@/lib/markdown-negotiation";
 import { siteUrl } from "@/lib/seo";
 import { cleanText, wallpaperDocument } from "@/lib/wallpaper-document";
 import { wallpaperFilterKeys, wallpaperFilterParams } from "@/lib/wallpaper-filters";
@@ -58,6 +62,7 @@ export async function GET(
   const headers = {
     "Content-Type": "text/markdown; charset=utf-8",
     "Content-Language": htmlLangMap[locale],
+    "Content-Signal": CONTENT_SIGNAL_HEADER,
     "Vary": "Accept, Accept-Language, Cookie, RSC",
     // Use the same cache key policy even on CDNs that ignore Vary: Accept.
     "Cache-Control": "private, no-store",
@@ -105,5 +110,11 @@ export async function GET(
     return new Response(null, { status: 404, headers });
   }
 
-  return new Response(`${body}\n`, { headers });
+  const markdown = `${body}\n`;
+  return new Response(markdown, {
+    headers: {
+      ...headers,
+      "X-Markdown-Tokens": String(estimateMarkdownTokens(markdown)),
+    },
+  });
 }
