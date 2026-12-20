@@ -84,6 +84,8 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
   const zh = locale === "zh";
   const router = useRouter();
   const canReturn = useRef(false);
+  const returnHref = useRef<string | null>(null);
+  const backPrefetched = useRef(false);
   const orbitCards = useRef(new Map<string, HTMLButtonElement>());
   const spaceLabel = { zh: "太空图集", en: "Space collections", es: "Colecciones del espacio", fr: "Collections spatiales", de: "Weltraumgalerien", ja: "宇宙の写真集", ko: "우주 사진집" }[locale];
   const controlLabels = {
@@ -133,7 +135,13 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
     try {
       const source = sessionStorage.getItem("earth-return-path");
       sessionStorage.removeItem("earth-return-path");
-      if (source) canReturn.current = new URL(source).origin === window.location.origin && window.history.length > 1;
+      if (source) {
+        const url = new URL(source);
+        if (url.origin === window.location.origin) {
+          returnHref.current = url.pathname + url.search;
+          canReturn.current = window.history.length > 1;
+        }
+      }
     } catch { /* Direct visits and disabled storage fall back to the home page. */ }
     let imageOrigin: ReturnImageOrigin | undefined;
     try {
@@ -207,10 +215,11 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
   useEffect(() => {
     const rotationInertia = inertia.current;
     const container = stage.current;
-    if (!container || !canvas.current) return;
+    const canvasElement = canvas.current;
+    if (!container || !canvasElement) return;
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ canvas: canvas.current, antialias: true, alpha: true });
+      renderer = new THREE.WebGLRenderer({ canvas: canvasElement, antialias: true, alpha: true });
     } catch {
       setError(true);
       setTransitionPhase("ready");
@@ -220,7 +229,7 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
     container.removeAttribute("data-surface-quality");
     container.removeAttribute("data-clouds-ready");
     container.removeAttribute("data-sky-ready");
-    container.style.removeProperty("--earth-flight-opacity");
+    canvasElement.style.removeProperty("opacity");
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (!reducedMotion.matches) {
       setTransitionPhase("entering");
@@ -668,20 +677,27 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
       previousFrame = time;
       const target = view.current;
       const currentFlight = flight.current;
+      const isLeaving = currentFlight?.kind === "leaving";
       if (currentFlight && surfaceReady) {
         currentFlight.startedAt ??= time;
         const progress = reducedMotion.matches ? 1 : Math.min(1, (time - currentFlight.startedAt) / currentFlight.duration);
-        const eased = progress < .5 ? 4 * progress ** 3 : 1 - (-2 * progress + 2) ** 3 / 2;
         const lonTravel = (((currentFlight.to.lon - currentFlight.from.lon) % 360 + 540) % 360) - 180;
-        actual.lon = target.lon = currentFlight.from.lon + lonTravel * eased;
-        actual.lat = target.lat = THREE.MathUtils.lerp(currentFlight.from.lat, currentFlight.to.lat, eased);
-        actual.distance = target.distance = Math.exp(THREE.MathUtils.lerp(Math.log(currentFlight.from.distance), Math.log(currentFlight.to.distance), eased));
-        if (currentFlight.kind === "leaving") {
-          // Fade before the global texture becomes a visibly enlarged close-up.
-          const opacity = 1 - THREE.MathUtils.smoothstep(progress, .2, 1);
-          container?.style.setProperty("--earth-flight-opacity", String(opacity));
+        const hasFlightMotion = Math.abs(lonTravel) > .001
+          || Math.abs(currentFlight.to.lat - currentFlight.from.lat) > .001
+          || Math.abs(currentFlight.to.distance - currentFlight.from.distance) > .0001;
+        if (hasFlightMotion) {
+          const eased = progress < .5 ? 4 * progress ** 3 : 1 - (-2 * progress + 2) ** 3 / 2;
+          actual.lon = target.lon = currentFlight.from.lon + lonTravel * eased;
+          actual.lat = target.lat = THREE.MathUtils.lerp(currentFlight.from.lat, currentFlight.to.lat, eased);
+          actual.distance = target.distance = Math.exp(THREE.MathUtils.lerp(Math.log(currentFlight.from.distance), Math.log(currentFlight.to.distance), eased));
+          dirty = true;
         }
-        dirty = true;
+        if (isLeaving) {
+          // Fade on the canvas compositor layer without invalidating subtree styles;
+          // stationary exits skip WebGL redraws and fade out immediately.
+          const opacity = 1 - THREE.MathUtils.smoothstep(progress, hasFlightMotion ? .2 : 0, 1);
+          canvasElement?.style.setProperty("opacity", String(opacity));
+        }
         if (progress === 1) {
           lastActivity.current = time;
           if (currentFlight.kind === "entering") {
@@ -725,7 +741,7 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
         skyEuler.y -= THREE.MathUtils.degToRad(rotation * .2);
         lastAutoRotation = time;
       }
-      const nextInteracting = Boolean(flight.current) || time - lastMotion < 180;
+      const nextInteracting = isLeaving ? interacting : Boolean(currentFlight) || time - lastMotion < 180;
       if (nextInteracting !== interacting) {
         interacting = nextInteracting;
         container?.setAttribute("data-interacting", String(interacting));
@@ -743,8 +759,8 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
         sortedPoints = orderPoints();
       }
       // Screen-space markers must follow every rendered camera frame to avoid judder.
-      const updateMarkers = moving || autoRotating || dirty || selectionChanged;
-      const animateClouds = !reducedMotion.matches && !document.hidden && time - lastCloudFrame >= 100;
+      const updateMarkers = !isLeaving && (moving || autoRotating || dirty || selectionChanged);
+      const animateClouds = !isLeaving && !reducedMotion.matches && !document.hidden && time - lastCloudFrame >= 100;
       if (animateClouds) {
         clouds.rotation.y += Math.min((time - lastCloudFrame) / 1000, .2) * .0005;
         cloudUniforms.cloudOffset.value = clouds.rotation.y / (Math.PI * 2);
@@ -949,7 +965,6 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
       setError(true);
     };
     container.addEventListener("wheel", wheel, { passive: false });
-    const canvasElement = canvas.current;
     canvasElement.addEventListener("webglcontextlost", lost);
     return () => {
       disposed = true;
@@ -1094,6 +1109,9 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
           }));
         } catch { /* Storage can be disabled; detail navigation still works. */ }
       }
+      // The lightbox covers the globe and hands off directly to the shared-image
+      // transition on the detail page, so skip the background globe zoom flight.
+      return;
     }
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || error) return;
     event.preventDefault();
@@ -1194,22 +1212,37 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
       if (!pointers.current.size) event.currentTarget.removeAttribute("data-dragging");
     }}>
     <canvas ref={canvas} className="earth-canvas" aria-hidden="true" />
-    <button type="button" className="earth-back" onClick={() => {
-      if (flight.current?.kind === "leaving") return;
-      const home = localizePath(locale, "");
-      if (error || !stage.current?.hasAttribute("data-render-ready") || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        if (canReturn.current) router.back();
-        else router.push(home);
-        return;
-      }
-      pointers.current.clear();
-      zoomAnchor.current = null;
-      flight.current = {
-        kind: "leaving", from: { ...renderedView.current }, to: { ...renderedView.current },
-        startedAt: performance.now(), duration: 360, href: home, back: canReturn.current,
-      };
-      setTransitionPhase("leaving");
-    }}>
+    <button type="button" className="earth-back"
+      onPointerEnter={() => {
+        if (backPrefetched.current) return;
+        backPrefetched.current = true;
+        router.prefetch(returnHref.current ?? localizePath(locale, ""));
+      }}
+      onFocus={() => {
+        if (backPrefetched.current) return;
+        backPrefetched.current = true;
+        router.prefetch(returnHref.current ?? localizePath(locale, ""));
+      }}
+      onClick={() => {
+        if (flight.current?.kind === "leaving") return;
+        const home = localizePath(locale, "");
+        if (!backPrefetched.current) {
+          backPrefetched.current = true;
+          router.prefetch(returnHref.current ?? home);
+        }
+        if (error || !stage.current?.hasAttribute("data-render-ready") || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          if (canReturn.current) router.back();
+          else router.push(home);
+          return;
+        }
+        pointers.current.clear();
+        zoomAnchor.current = null;
+        flight.current = {
+          kind: "leaving", from: { ...renderedView.current }, to: { ...renderedView.current },
+          startedAt: performance.now(), duration: 180, href: home, back: canReturn.current,
+        };
+        setTransitionPhase("leaving");
+      }}>
       <BackArrowIcon />
       {{ zh: "返回", en: "Back", es: "Volver", fr: "Retour", de: "Zurück", ja: "戻る", ko: "뒤로" }[locale]}
     </button>
@@ -1260,7 +1293,7 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
         ref={element => { if (element) orbitCards.current.set(album.id, element); else orbitCards.current.delete(album.id); }}
         aria-label={`${album.label} · ${album.count} ${zh ? "张壁纸" : "wallpapers"}`} aria-pressed={selected?.id === album.id}
         aria-controls={selected?.id === album.id ? "earth-collection" : undefined} onClick={() => choose(album)}>
-        <span className="earth-orbit-cover"><Image src={album.images[0].image} alt="" width={256} height={176} sizes="(max-width:640px) 64px, 88px" draggable={false} loading="lazy" /></span>
+        <span className="earth-orbit-cover"><Image src={resizeBingImage(album.images[0].image, 256, 176)} alt="" width={256} height={176} sizes="(max-width:640px) 64px, 88px" draggable={false} loading="lazy" /></span>
         <span className="earth-orbit-caption"><span>{album.label}</span><span>{album.count}</span></span>
       </button>)}
     </div>
@@ -1335,7 +1368,7 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
       <div className="earth-album-scroll">
         <button type="button" className="earth-album-hero" aria-label={zh ? `查看大图：${selected.images[0].title}` : `View image: ${selected.images[0].title}`}
           onClick={event => openAlbumImage(selected, 0, event.currentTarget)}>
-          <Image src={selected.images[0].image} alt={selected.images[0].title} width={720} height={480} sizes="(max-width: 640px) 90vw, 360px" />
+          <Image src={resizeBingImage(selected.images[0].image, 720, 480)} alt={selected.images[0].title} width={720} height={480} sizes="(max-width: 640px) 90vw, 360px" />
           <span className="earth-album-hero-title">{selected.images[0].title}</span>
         </button>
         <div className="earth-album-body">
@@ -1345,7 +1378,7 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
             <div className="earth-album-images">{selected.images.slice(1, 7).map((image, index) => <button type="button" key={image.id} className="earth-album-tile"
               aria-label={zh ? `查看大图：${image.title}` : `View image: ${image.title}`}
               onClick={event => openAlbumImage(selected, index + 1, event.currentTarget)}>
-              <span className="earth-album-tile-image"><Image src={image.image} alt="" width={320} height={210} sizes="(max-width: 640px) 44vw, 160px" loading="lazy" /><span aria-hidden="true">{String(index + 2).padStart(2, "0")}</span></span>
+              <span className="earth-album-tile-image"><Image src={resizeBingImage(image.image, 320, 210)} alt="" width={320} height={210} sizes="(max-width: 640px) 44vw, 160px" loading="lazy" /><span aria-hidden="true">{String(index + 2).padStart(2, "0")}</span></span>
               <span className="earth-album-tile-title">{image.title}</span>
             </button>)}</div>
           </>}

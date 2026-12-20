@@ -11,6 +11,7 @@ import { favoriteLabels } from "@/lib/favorite-labels";
 import { favoriteKey, type FavoriteWallpaper } from "@/lib/favorite-wallpaper";
 import { setFavorite, useFavorites } from "@/lib/favorites";
 import type { FavoritesBackupSite } from "@/lib/favorites-backup";
+import { resizeBingImage } from "@/lib/bing-image";
 import { formatArchiveDate, getDictionary, localizePath, type Locale } from "@/lib/i18n";
 import { taxonomyUiLabel } from "@/lib/taxonomy-ui-labels";
 
@@ -143,7 +144,7 @@ export default function FavoritesGallery({ locale, site }: { locale: Locale; sit
                   className="group block rounded-t-[1.25rem] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--theme-accent-text-rgb))]">
                   {wallpaper.previewUrl && (
                     <div className="relative aspect-video overflow-hidden bg-stone-900">
-                      <Image src={wallpaper.previewUrl} alt="" fill sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" referrerPolicy="no-referrer" className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]" />
+                      <Image src={resizeBingImage(wallpaper.previewUrl, 800, 450)} alt="" fill sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" referrerPolicy="no-referrer" className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]" />
                     </div>
                   )}
                   <h2 className="break-words px-4 pt-3.5 text-base font-medium leading-snug text-white group-hover:underline group-focus-visible:underline">{wallpaper.title}</h2>

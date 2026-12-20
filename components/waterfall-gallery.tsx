@@ -13,6 +13,7 @@ import { slideshowReturnKey } from "@/lib/slideshow-return";
 import { wallpaperFilterParams, type WallpaperFilters } from "@/lib/wallpaper-filters";
 import type { Dictionary, Locale } from "@/lib/i18n";
 import { taxonomyUiLabel } from "@/lib/taxonomy-ui-labels";
+import { resizeBingImage } from "@/lib/bing-image";
 
 const WATERFALL_VIEW_STORAGE_KEY = "waterfall-view";
 const WATERFALL_META_STORAGE_KEY = "waterfall-show-meta";
@@ -110,6 +111,25 @@ function getSavedAnchorIndex(
   ) - itemsOffset);
 }
 
+const descriptionListeners = new WeakMap<Element, () => void>();
+let sharedDescriptionObserver: ResizeObserver | null = null;
+
+function observeDescription(element: Element, callback: () => void) {
+  if (!sharedDescriptionObserver) {
+    sharedDescriptionObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        descriptionListeners.get(entry.target)?.();
+      }
+    });
+  }
+  descriptionListeners.set(element, callback);
+  sharedDescriptionObserver.observe(element);
+  return () => {
+    descriptionListeners.delete(element);
+    sharedDescriptionObserver?.unobserve(element);
+  };
+}
+
 function WaterfallDescription({ text, expanded, onToggle, dictionary }: {
   text: string;
   expanded: boolean;
@@ -125,14 +145,16 @@ function WaterfallDescription({ text, expanded, onToggle, dictionary }: {
 
     function measure() {
       if (!paragraph) return;
+      if (!expanded) {
+        setOverflows(paragraph.scrollHeight > paragraph.clientHeight + 1);
+        return;
+      }
       const lineHeight = Number.parseFloat(getComputedStyle(paragraph).lineHeight);
       setOverflows(paragraph.scrollHeight > lineHeight * 4 + 1);
     }
 
     measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(paragraph);
-    return () => observer.disconnect();
+    return observeDescription(paragraph, measure);
   }, [expanded, text]);
 
   return (
@@ -808,7 +830,7 @@ export default function WaterfallGallery({
                 const isExpanded = Boolean(expandedDescriptions[item.ssd]);
                 const description = item.description ?? dictionary.noDescription;
                 const visibleIndex = visibleItemOrderMap.get(item.ssd) ?? 0;
-                const prioritizeImage = visibleIndex < 12;
+                const prioritizeImage = visibleIndex < 4;
 
                 return (
                 <article
@@ -829,12 +851,11 @@ export default function WaterfallGallery({
                         <div className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-20 bg-gradient-to-b from-black/12 to-transparent" />
                         <Image
                           referrerPolicy="no-referrer"
-                          src={item.previewUrl}
+                          src={resizeBingImage(item.previewUrl, 800, 450)}
                           alt={item.title}
-                          width={1920}
-                          height={1080}
+                          width={800}
+                          height={450}
                           sizes={imageSizes}
-                          quality={68}
                           priority={prioritizeImage}
                           loading={prioritizeImage ? "eager" : "lazy"}
                           className="waterfall-image-preview h-full w-full object-cover"
@@ -884,7 +905,7 @@ export default function WaterfallGallery({
                 const imageOnlyHeight =
                   imageOnlyHeights[originalIndex % imageOnlyHeights.length];
                 const imageOnlyStyle = view.grid ? { aspectRatio: "16 / 9" } : { height: `${imageOnlyHeight}px` };
-                const prioritizeImage = originalIndex < 16;
+                const prioritizeImage = originalIndex < 4;
 
                 return (
                   <article
@@ -904,12 +925,11 @@ export default function WaterfallGallery({
                         <div className="waterfall-image-frame relative overflow-hidden bg-stone-900/80" style={imageOnlyStyle}>
                           <Image
                             referrerPolicy="no-referrer"
-                            src={item.previewUrl}
+                            src={resizeBingImage(item.previewUrl, 800, 450)}
                             alt={item.title}
-                            width={1920}
-                            height={1080}
+                            width={800}
+                            height={450}
                             sizes={imageSizes}
-                            quality={68}
                             priority={prioritizeImage}
                             loading={prioritizeImage ? "eager" : "lazy"}
                             className="waterfall-image-preview h-full w-full object-cover"

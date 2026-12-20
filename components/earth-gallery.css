@@ -88,10 +88,10 @@ body:has(.earth-page) footer{display:none}
 .earth-page[data-transition=entering] .earth-locations,.earth-page[data-transition=leaving] .earth-locations{opacity:0;pointer-events:none}
 .earth-page[data-transition=entering] .earth-location,.earth-page[data-transition=leaving] .earth-location{pointer-events:none!important}
 .earth-page[data-transition=leaving]{cursor:progress}
-.earth-page[data-transition=leaving] .earth-album{opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .25s ease-out,transform .35s ease-out}
+.earth-page[data-transition=leaving] .earth-album{opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .18s ease-out,transform .22s ease-out}
 @media(prefers-reduced-motion:reduce){.earth-canvas,.earth-locations{transition:none}}
 
-.earth-page[data-transition=leaving] .earth-canvas{opacity:var(--earth-flight-opacity,1);transition:none}
+.earth-page[data-transition=leaving] .earth-canvas{transition:none}
 
 /* These cards live in screen space, outside the globe's geographic layer. */
 .earth-orbit{position:absolute;inset:0;z-index:0;pointer-events:none;user-select:none;transition:opacity .3s ease-out}

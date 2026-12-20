@@ -302,8 +302,8 @@ If there is any infringement, please contact for removal.
 
 ![Archive list](./public/images/bing-xc2f.webp)
 
-![Wallpaper detail](./public/images/bing-xc2f-wallpaper.webp)
+![Wallpaper detail](./docs/images/bing-xc2f-wallpaper.webp)
 
-![Waterfall view - image only](./public/images/bing-xc2f-waterfall-image.webp)
+![Waterfall view - image only](./docs/images/bing-xc2f-waterfall-image.webp)
 
-![Waterfall view - with metadata](./public/images/bing-xc2f-waterfall-meta.webp)
+![Waterfall view - with metadata](./docs/images/bing-xc2f-waterfall-meta.webp)

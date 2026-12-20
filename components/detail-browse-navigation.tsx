@@ -1,6 +1,8 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import DetailRelatedStrip from "@/components/detail-related-strip";
 import DetailKeyboardNavigation from "@/components/detail-keyboard-navigation";
 import { resizeBingImage } from "@/lib/bing-image";
@@ -9,18 +11,37 @@ import { useDetailBrowse } from "@/components/detail-browse-context";
 // Index and initial navigation image URLs are already absolute.
 const toAbsoluteUrl = (url?: string) => url ?? "";
 export default function DetailBrowseNavigation() {
+  const router = useRouter();
   const { currentLocale, dictionary, navigation: { previous, next, related: relatedWallpapers }, createDetailHref } = useDetailBrowse();
   const moreWallpapers = relatedWallpapers.filter((item) => item.Ssd !== previous?.Ssd && item.Ssd !== next?.Ssd);
+  const nextHref = next ? createDetailHref(next.Ssd) : undefined;
+  const previousHref = previous ? createDetailHref(previous.Ssd) : undefined;
+
+  useEffect(() => {
+    const targets = [nextHref, previousHref].filter((href): href is string => Boolean(href));
+    if (!targets.length) return;
+    const warm = () => {
+      for (const href of targets) router.prefetch(href);
+    };
+    if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+      const id = window.requestIdleCallback(warm, { timeout: 1500 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = setTimeout(warm, 600);
+    return () => clearTimeout(timer);
+  }, [nextHref, previousHref, router]);
+
   return <>
-    <DetailKeyboardNavigation leftHref={next ? createDetailHref(next.Ssd) : undefined}
-      rightHref={previous ? createDetailHref(previous.Ssd) : undefined} />
+    <DetailKeyboardNavigation leftHref={nextHref} rightHref={previousHref} />
         {previous || next ? (
           <section className="grid gap-4 section-divider pt-8 md:grid-cols-2">
-            {next ? (
+            {next && nextHref ? (
             <Link
               prefetch={false}
-              href={createDetailHref(next.Ssd)}
+              href={nextHref}
               replace
+              onPointerEnter={() => router.prefetch(nextHref)}
+              onFocus={() => router.prefetch(nextHref)}
               className="theme-detail-nav-card group overflow-hidden rounded-3xl bg-white/5 transition duration-300 hover:-translate-x-1 hover:bg-white/10"
             >
               <div className="grid min-h-[10rem] gap-0 grid-cols-[96px_minmax(0,1fr)] sm:grid-cols-[132px_minmax(0,1fr)]">
@@ -55,11 +76,13 @@ export default function DetailBrowseNavigation() {
             </Link>
             ) : <div aria-hidden="true" className="hidden md:block" />}
 
-            {previous ? (
+            {previous && previousHref ? (
             <Link
               prefetch={false}
-              href={createDetailHref(previous.Ssd)}
+              href={previousHref}
               replace
+              onPointerEnter={() => router.prefetch(previousHref)}
+              onFocus={() => router.prefetch(previousHref)}
               className="theme-detail-nav-card group overflow-hidden rounded-3xl bg-white/5 transition duration-300 hover:translate-x-1 hover:bg-white/10"
             >
               <div className="grid min-h-[10rem] gap-0 grid-cols-[minmax(0,1fr)_96px] sm:grid-cols-[minmax(0,1fr)_132px]">
@@ -104,12 +127,15 @@ export default function DetailBrowseNavigation() {
               const relatedTitle = item.ImageContent?.Title ?? item.Ssd;
               const relatedPreviewUrl = toAbsoluteUrl(item.ImageContent?.Image?.Url);
 
+              const relatedHref = createDetailHref(item.Ssd);
               return (
                 <Link
                   prefetch={false}
                   key={item.Ssd}
-                  href={createDetailHref(item.Ssd)}
+                  href={relatedHref}
                   replace
+                  onPointerEnter={() => router.prefetch(relatedHref)}
+                  onFocus={() => router.prefetch(relatedHref)}
                   className="theme-detail-related-card group flex w-[min(76vw,18rem)] shrink-0 snap-start flex-col overflow-hidden rounded-[1.375rem] bg-white/[0.03] transition duration-300 hover:bg-white/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-amber-300"
                 >
                   <div className="relative aspect-video w-full shrink-0 overflow-hidden bg-stone-900">

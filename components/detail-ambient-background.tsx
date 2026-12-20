@@ -15,6 +15,17 @@ interface AmbientColor {
   blue: number;
 }
 
+const ambientColorCache = new Map<string, AmbientColor>();
+const MAX_AMBIENT_CACHE_SIZE = 64;
+
+function cacheAmbientColor(url: string, color: AmbientColor) {
+  if (ambientColorCache.size >= MAX_AMBIENT_CACHE_SIZE && !ambientColorCache.has(url)) {
+    const oldestKey = ambientColorCache.keys().next().value;
+    if (oldestKey !== undefined) ambientColorCache.delete(oldestKey);
+  }
+  ambientColorCache.set(url, color);
+}
+
 function clampChannel(value: number) {
   return Math.max(0, Math.min(255, Math.round(value)));
 }
@@ -43,12 +54,20 @@ export default function DetailAmbientBackground({
   children,
   imageUrl,
 }: DetailAmbientBackgroundProps) {
-  const [ambientColor, setAmbientColor] = useState<AmbientColor | null>(null);
   const ambientImageUrl = imageUrl ? resizeBingImage(imageUrl, 320, 180) : undefined;
+  const [ambientColor, setAmbientColor] = useState<AmbientColor | null>(() =>
+    ambientImageUrl ? (ambientColorCache.get(ambientImageUrl) ?? null) : null
+  );
 
   useEffect(() => {
     if (!ambientImageUrl) {
       setAmbientColor(null);
+      return;
+    }
+
+    const cached = ambientColorCache.get(ambientImageUrl);
+    if (cached) {
+      setAmbientColor(cached);
       return;
     }
 
@@ -114,13 +133,13 @@ export default function DetailAmbientBackground({
         return;
       }
 
-      setAmbientColor(
-        normalizeAmbientColor({
-          red: red / totalWeight,
-          green: green / totalWeight,
-          blue: blue / totalWeight,
-        })
-      );
+      const normalized = normalizeAmbientColor({
+        red: red / totalWeight,
+        green: green / totalWeight,
+        blue: blue / totalWeight,
+      });
+      cacheAmbientColor(ambientImageUrl, normalized);
+      setAmbientColor(normalized);
     };
 
     image.onerror = () => {

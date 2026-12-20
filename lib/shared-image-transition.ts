@@ -7,8 +7,8 @@ export type ImageTransitionOrigin = ImageTransitionRect & { src: string; radius?
 
 type KeyframeRect = ImageTransitionRect & { radius: CornerRadii };
 
-const duration = 620;
-const settleDuration = 180;
+const duration = 450;
+const settleDuration = 160;
 
 function corners(radius: number | CornerRadii | undefined, fallback: number): CornerRadii {
   if (typeof radius === "number") return [radius, radius, radius, radius];
@@ -17,16 +17,6 @@ function corners(radius: number | CornerRadii | undefined, fallback: number): Co
 
 function radiusCss([topLeft, topRight, bottomRight, bottomLeft]: CornerRadii) {
   return `${topLeft}px ${topRight}px ${bottomRight}px ${bottomLeft}px`;
-}
-
-function keyframe({ left, top, width, height, radius }: KeyframeRect): Keyframe {
-  return {
-    left: `${left}px`,
-    top: `${top}px`,
-    width: `${width}px`,
-    height: `${height}px`,
-    borderRadius: radiusCss(radius),
-  };
 }
 
 export function rectsMatch(a: ImageTransitionRect, b: ImageTransitionRect, tolerance = 0.5) {
@@ -82,7 +72,7 @@ export function animateSharedImage(
     return () => {};
   }
   const destination = target.getBoundingClientRect();
-  if (!destination.width || !destination.height) return () => {};
+  if (!destination.width || !destination.height || !origin.width || !origin.height) return () => {};
 
   const from: KeyframeRect = {
     left: origin.left, top: origin.top, width: origin.width, height: origin.height, radius: corners(origin.radius, 9),
@@ -98,15 +88,16 @@ export function animateSharedImage(
   Object.assign(overlay.style, {
     position: "fixed",
     zIndex: "9999",
-    left: `${from.left}px`,
-    top: `${from.top}px`,
-    width: `${from.width}px`,
-    height: `${from.height}px`,
+    left: `${to.left}px`,
+    top: `${to.top}px`,
+    width: `${to.width}px`,
+    height: `${to.height}px`,
     objectFit: "contain",
-    borderRadius: radiusCss(from.radius),
+    borderRadius: radiusCss(to.radius),
+    transformOrigin: "top left",
     pointerEvents: "none",
-    willChange: "left, top, width, height, border-radius",
-    boxShadow: "0 20px 70px rgba(0,0,0,.35)",
+    willChange: "transform",
+    boxShadow: "0 16px 48px rgba(0,0,0,.32)",
   });
   overlay.src = origin.src;
   document.body.append(overlay);
@@ -162,23 +153,44 @@ export function animateSharedImage(
     };
   };
 
+  const place = (rect: KeyframeRect) => {
+    overlay.style.left = `${rect.left}px`;
+    overlay.style.top = `${rect.top}px`;
+    overlay.style.width = `${rect.width}px`;
+    overlay.style.height = `${rect.height}px`;
+    overlay.style.borderRadius = radiusCss(rect.radius);
+  };
+
   const play = (fromRect: KeyframeRect, toRect: KeyframeRect, ms: number, onDone: () => void) => {
-    animation = overlay.animate([keyframe(fromRect), keyframe(toRect)], {
-      duration: ms,
-      easing: "cubic-bezier(.22,1,.36,1)",
-      fill: "forwards",
-    });
+    place(toRect);
+    const dx = fromRect.left - toRect.left;
+    const dy = fromRect.top - toRect.top;
+    const sx = fromRect.width / toRect.width;
+    const sy = fromRect.height / toRect.height;
+    animation = overlay.animate(
+      [
+        { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})` },
+        { transform: "translate3d(0px, 0px, 0) scale(1, 1)" },
+      ],
+      {
+        duration: ms,
+        easing: "cubic-bezier(.22,1,.36,1)",
+        fill: "forwards",
+      },
+    );
     animation.onfinish = onDone;
   };
 
   const settle = () => {
     if (disposed) return;
+    const finished = animation;
     animation = null;
     const current = target.getBoundingClientRect();
     if (!corrected && current.width && current.height && !rectsMatch(current, to)) {
       corrected = true;
       const previous = to;
       to = { left: current.left, top: current.top, width: current.width, height: current.height, radius: previous.radius };
+      finished?.cancel();
       play(previous, to, settleDuration, settle);
       return;
     }

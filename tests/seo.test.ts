@@ -52,6 +52,7 @@ test("robots.txt declares content preferences, allows crawling, and links the si
     "User-agent: *",
     "Content-Signal: search=yes, ai-input=yes, ai-train=no",
     "Allow: /",
+    "Disallow: /*/earth?",
     "",
     `Sitemap: ${siteUrl("/sitemap.xml")}`,
     "",
