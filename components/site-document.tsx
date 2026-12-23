@@ -68,6 +68,41 @@ export default function SiteDocument({ children, locale }: { children: React.Rea
             } catch (error) {}
 
             document.cookie = cookieKey + "=" + storedTheme + "; path=/; max-age=31536000; samesite=lax";
+
+            try {
+              var reloadOnBrokenCss = function () {
+                if (navigator.onLine === false) return;
+                var key = "bing-css-reload-ts";
+                var last = Number(sessionStorage.getItem(key) || "0");
+                var now = Date.now();
+                if (!last || now - last > 15000) {
+                  sessionStorage.setItem(key, String(now));
+                  window.location.reload();
+                }
+              };
+              window.addEventListener("error", function (event) {
+                var target = event && event.target;
+                if (
+                  target &&
+                  target.tagName === "LINK" &&
+                  target.rel === "stylesheet" &&
+                  typeof target.href === "string" &&
+                  target.href.indexOf("/_next/static/css/") !== -1
+                ) {
+                  reloadOnBrokenCss();
+                }
+              }, true);
+              window.addEventListener("load", function () {
+                var links = document.querySelectorAll('link[rel="stylesheet"]');
+                for (var i = 0; i < links.length; i += 1) {
+                  var href = links[i].getAttribute("href") || "";
+                  if (href.indexOf("/_next/static/css/") !== -1 && !links[i].sheet) {
+                    reloadOnBrokenCss();
+                    break;
+                  }
+                }
+              });
+            } catch (error) {}
           })();
         `}</Script>
         <ThemeSync />

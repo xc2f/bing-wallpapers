@@ -10,6 +10,10 @@ import { apiDiscoveryLinks } from "@/lib/api-discovery";
 import { visitorCountryCookieName } from "@/lib/earth-initial-view";
 import { legacyWaterfallQuery } from "@/lib/wallpaper-filters";
 
+// Prevent browsers / standalone Home Screen PWAs from serving stale prerendered
+// HTML via OpenNext's default `stale-while-revalidate` header after a deploy.
+const PAGE_CACHE_CONTROL = "private, no-cache, max-age=0, must-revalidate";
+
 function getPreferredLocale(request: NextRequest): Locale {
   const savedLocale = request.cookies.get(localeCookieName)?.value;
 
@@ -75,8 +79,11 @@ function routeRequest(request: NextRequest) {
   }
 
   if (maybeLocale && isValidLocale(maybeLocale)) {
+    const response = NextResponse.next();
+    if (isDocumentRequest) {
+      response.headers.set("Cache-Control", PAGE_CACHE_CONTROL);
+    }
     if (isLocalizedDocument && isDocumentRequest) {
-      const response = NextResponse.next();
       // The prerender cache can replace Vary with the middleware value.
       response.headers.set("Vary", "Accept, RSC, Next-Router-State-Tree, Next-Router-Prefetch, Next-Router-Segment-Prefetch, Next-Url");
       if (segments[1] === "earth") {
@@ -84,7 +91,7 @@ function routeRequest(request: NextRequest) {
       }
       return withLocaleCookie(request, response, maybeLocale);
     }
-    return withLocaleCookie(request, NextResponse.next(), maybeLocale);
+    return withLocaleCookie(request, response, maybeLocale);
   }
 
   if (pathname === "/") {
