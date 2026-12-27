@@ -1,6 +1,6 @@
 {
-  "name": "Bing Gallery",
-  "short_name": "BING",
+  "name": "Bing 图库",
+  "short_name": "Bing 图库",
   "description": "Browse locally archived Bing wallpapers.",
   "start_url": "/",
   "display": "standalone",

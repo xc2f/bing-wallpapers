@@ -64,7 +64,7 @@ export const siteMetadata: Metadata = {
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "32x32" },
-      { url: "/favicon.svg?v=2", type: "image/svg+xml" },
+      { url: "/favicon.svg", type: "image/svg+xml" },
     ],
     apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
@@ -87,7 +87,7 @@ export default function SiteDocument({ children, locale }: { children: React.Rea
             does not defer them into <body> where iOS Add-to-Home-Screen ignores them. */}
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-title" content="Bing Gallery" />
+        <meta name="apple-mobile-web-app-title" content="Bing 图库" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         {appleStartupImages.map((image) => (
           <link
