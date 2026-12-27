@@ -3,6 +3,7 @@
   "short_name": "Bing Gallery",
   "description": "Browse locally archived Bing wallpapers.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#08080a",
   "theme_color": "#08080a",

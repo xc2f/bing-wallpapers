@@ -5,9 +5,10 @@ import Script from "next/script";
 import ThemeSync from "@/components/theme-sync";
 import { THEME_COOKIE_KEY } from "@/lib/theme";
 
-const iosSplashSizes = [
+export const iosSplashSizes = [
   // iPhone (portrait)
   { w: 1320, h: 2868, dw: 440, dh: 956, r: 3, orientation: "portrait" },
+  { w: 1260, h: 2736, dw: 420, dh: 912, r: 3, orientation: "portrait" },
   { w: 1206, h: 2622, dw: 402, dh: 874, r: 3, orientation: "portrait" },
   { w: 1290, h: 2796, dw: 430, dh: 932, r: 3, orientation: "portrait" },
   { w: 1179, h: 2556, dw: 393, dh: 852, r: 3, orientation: "portrait" },
@@ -28,6 +29,8 @@ const iosSplashSizes = [
   { w: 2388, h: 1668, dw: 834, dh: 1194, r: 2, orientation: "landscape" },
   { w: 1640, h: 2360, dw: 820, dh: 1180, r: 2, orientation: "portrait" },
   { w: 2360, h: 1640, dw: 820, dh: 1180, r: 2, orientation: "landscape" },
+  { w: 1512, h: 2316, dw: 756, dh: 1158, r: 2, orientation: "portrait" },
+  { w: 2316, h: 1512, dw: 756, dh: 1158, r: 2, orientation: "landscape" },
   { w: 1488, h: 2266, dw: 744, dh: 1133, r: 2, orientation: "portrait" },
   { w: 2266, h: 1488, dw: 744, dh: 1133, r: 2, orientation: "landscape" },
   { w: 1620, h: 2160, dw: 810, dh: 1080, r: 2, orientation: "portrait" },
@@ -36,7 +39,7 @@ const iosSplashSizes = [
   { w: 2048, h: 1536, dw: 768, dh: 1024, r: 2, orientation: "landscape" },
 ] as const;
 
-const appleStartupImages = iosSplashSizes.flatMap(({ w, h, dw, dh, r, orientation }) => [
+export const appleStartupImages = iosSplashSizes.flatMap(({ w, h, dw, dh, r, orientation }) => [
   {
     url: `/splash/${w}x${h}-light.png`,
     media: `(device-width: ${dw}px) and (device-height: ${dh}px) and (-webkit-device-pixel-ratio: ${r}) and (orientation: ${orientation}) and (prefers-color-scheme: light)`,
@@ -60,7 +63,6 @@ export const siteMetadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: "Bing Gallery",
   description: "Browse locally archived Bing wallpapers.",
-  manifest: "/manifest.webmanifest",
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "32x32" },
@@ -83,8 +85,9 @@ export default function SiteDocument({ children, locale }: { children: React.Rea
               'html{background-color:#08080a}html[data-theme-resolved="light"]{background-color:#f6f3ec}',
           }}
         />
-        {/* Render iOS PWA tags directly in <head> so Next.js 15 streaming metadata
+        {/* Render PWA manifest and iOS tags directly in <head> so Next.js 15 streaming metadata
             does not defer them into <body> where iOS Add-to-Home-Screen ignores them. */}
+        <link rel="manifest" href={`/${locale}/manifest.webmanifest`} />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-title" content={getDictionary(locale).siteTitle} />

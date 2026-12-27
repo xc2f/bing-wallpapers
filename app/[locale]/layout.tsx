@@ -30,7 +30,7 @@ export default async function LocalizedLayout({
 
   return (
     <SiteDocument locale={currentLocale}>
-    <LocalePreference locale={currentLocale} />
+    <LocalePreference locale={currentLocale} siteTitle={dictionary.siteTitle} />
     <div lang={htmlLangMap[currentLocale]} className="flex min-h-screen min-w-0 flex-col">
       <div className="min-w-0 flex-1">{children}</div>
       <footer className="section-divider px-4 py-6 sm:px-6 lg:px-8">
