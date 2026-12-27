@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { htmlLangMap, type Locale } from "@/lib/i18n";
+import { getDictionary, htmlLangMap, type Locale } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/seo";
 import Script from "next/script";
 import ThemeSync from "@/components/theme-sync";
@@ -87,7 +87,7 @@ export default function SiteDocument({ children, locale }: { children: React.Rea
             does not defer them into <body> where iOS Add-to-Home-Screen ignores them. */}
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-title" content="Bing 图库" />
+        <meta name="apple-mobile-web-app-title" content={getDictionary(locale).siteTitle} />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         {appleStartupImages.map((image) => (
           <link
