@@ -32,6 +32,10 @@ export function applyTheme(mode: ThemeMode) {
   root.dataset.themeMode = mode;
   root.dataset.themeResolved = resolved;
   root.style.colorScheme = resolved;
+  const color = resolved === "light" ? "#f6f3ec" : "#08080a";
+  document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+    meta.setAttribute("content", color);
+  });
 }
 
 export function saveTheme(mode: ThemeMode) {

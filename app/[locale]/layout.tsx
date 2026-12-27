@@ -1,7 +1,8 @@
-import SiteDocument, { siteMetadata } from "@/components/site-document";
+import SiteDocument, { siteMetadata, siteViewport } from "@/components/site-document";
 import LocalePreference from "@/components/locale-preference";
 import "../globals.css";
 export const metadata = siteMetadata;
+export const viewport = siteViewport;
 import { notFound } from "next/navigation";
 import {
   getDictionary,

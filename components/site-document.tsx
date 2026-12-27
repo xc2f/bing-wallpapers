@@ -1,15 +1,77 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { htmlLangMap, type Locale } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/seo";
 import Script from "next/script";
 import ThemeSync from "@/components/theme-sync";
 import { THEME_COOKIE_KEY } from "@/lib/theme";
 
+const iosSplashSizes = [
+  // iPhone (portrait)
+  { w: 1320, h: 2868, dw: 440, dh: 956, r: 3, orientation: "portrait" },
+  { w: 1206, h: 2622, dw: 402, dh: 874, r: 3, orientation: "portrait" },
+  { w: 1290, h: 2796, dw: 430, dh: 932, r: 3, orientation: "portrait" },
+  { w: 1179, h: 2556, dw: 393, dh: 852, r: 3, orientation: "portrait" },
+  { w: 1284, h: 2778, dw: 428, dh: 926, r: 3, orientation: "portrait" },
+  { w: 1170, h: 2532, dw: 390, dh: 844, r: 3, orientation: "portrait" },
+  { w: 1125, h: 2436, dw: 375, dh: 812, r: 3, orientation: "portrait" },
+  { w: 1242, h: 2688, dw: 414, dh: 896, r: 3, orientation: "portrait" },
+  { w: 828, h: 1792, dw: 414, dh: 896, r: 2, orientation: "portrait" },
+  { w: 750, h: 1334, dw: 375, dh: 667, r: 2, orientation: "portrait" },
+  // iPad (portrait + landscape)
+  { w: 2064, h: 2752, dw: 1032, dh: 1376, r: 2, orientation: "portrait" },
+  { w: 2752, h: 2064, dw: 1032, dh: 1376, r: 2, orientation: "landscape" },
+  { w: 2048, h: 2732, dw: 1024, dh: 1366, r: 2, orientation: "portrait" },
+  { w: 2732, h: 2048, dw: 1024, dh: 1366, r: 2, orientation: "landscape" },
+  { w: 1668, h: 2420, dw: 834, dh: 1210, r: 2, orientation: "portrait" },
+  { w: 2420, h: 1668, dw: 834, dh: 1210, r: 2, orientation: "landscape" },
+  { w: 1668, h: 2388, dw: 834, dh: 1194, r: 2, orientation: "portrait" },
+  { w: 2388, h: 1668, dw: 834, dh: 1194, r: 2, orientation: "landscape" },
+  { w: 1640, h: 2360, dw: 820, dh: 1180, r: 2, orientation: "portrait" },
+  { w: 2360, h: 1640, dw: 820, dh: 1180, r: 2, orientation: "landscape" },
+  { w: 1488, h: 2266, dw: 744, dh: 1133, r: 2, orientation: "portrait" },
+  { w: 2266, h: 1488, dw: 744, dh: 1133, r: 2, orientation: "landscape" },
+  { w: 1620, h: 2160, dw: 810, dh: 1080, r: 2, orientation: "portrait" },
+  { w: 2160, h: 1620, dw: 810, dh: 1080, r: 2, orientation: "landscape" },
+  { w: 1536, h: 2048, dw: 768, dh: 1024, r: 2, orientation: "portrait" },
+  { w: 2048, h: 1536, dw: 768, dh: 1024, r: 2, orientation: "landscape" },
+] as const;
+
+const appleStartupImages = iosSplashSizes.flatMap(({ w, h, dw, dh, r, orientation }) => [
+  {
+    url: `/splash/${w}x${h}-light.png`,
+    media: `(device-width: ${dw}px) and (device-height: ${dh}px) and (-webkit-device-pixel-ratio: ${r}) and (orientation: ${orientation}) and (prefers-color-scheme: light)`,
+  },
+  {
+    url: `/splash/${w}x${h}-dark.png`,
+    media: `(device-width: ${dw}px) and (device-height: ${dh}px) and (-webkit-device-pixel-ratio: ${r}) and (orientation: ${orientation}) and (prefers-color-scheme: dark)`,
+  },
+]);
+
+export const siteViewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6f3ec" },
+    { media: "(prefers-color-scheme: dark)", color: "#08080a" },
+  ],
+};
+
 export const siteMetadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: "Bing Gallery",
   description: "Browse locally archived Bing wallpapers.",
   manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "Bing Gallery",
+    statusBarStyle: "default",
+    startupImage: appleStartupImages,
+  },
+  // Next.js 15 replaced apple-mobile-web-app-capable with mobile-web-app-capable,
+  // but iOS Safari still requires the apple-prefixed tag to honor startup images.
+  other: {
+    "apple-mobile-web-app-capable": "yes",
+  },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "32x32" },
@@ -25,6 +87,14 @@ export default function SiteDocument({ children, locale }: { children: React.Rea
       lang={htmlLangMap[locale]}
       suppressHydrationWarning
     >
+      <head>
+        <style
+          dangerouslySetInnerHTML={{
+            __html:
+              'html{background-color:#08080a}html[data-theme-resolved="light"]{background-color:#f6f3ec}',
+          }}
+        />
+      </head>
       <body className="bg-stone-950 text-stone-100 antialiased">
         {/* This shell is rendered exclusively by the App Router root layouts. */}
         {/* eslint-disable-next-line @next/next/no-before-interactive-script-outside-document */}
@@ -62,6 +132,10 @@ export default function SiteDocument({ children, locale }: { children: React.Rea
             root.dataset.themeMode = storedTheme;
             root.dataset.themeResolved = resolvedTheme;
             root.style.colorScheme = resolvedTheme;
+            var themeMetas = document.querySelectorAll('meta[name="theme-color"]');
+            for (var m = 0; m < themeMetas.length; m += 1) {
+              themeMetas[m].setAttribute("content", resolvedTheme === "light" ? "#f6f3ec" : "#08080a");
+            }
 
             try {
               localStorage.setItem(storageKey, storedTheme);
