@@ -61,17 +61,6 @@ export const siteMetadata: Metadata = {
   title: "Bing Gallery",
   description: "Browse locally archived Bing wallpapers.",
   manifest: "/manifest.webmanifest",
-  appleWebApp: {
-    capable: true,
-    title: "Bing Gallery",
-    statusBarStyle: "default",
-    startupImage: appleStartupImages,
-  },
-  // Next.js 15 replaced apple-mobile-web-app-capable with mobile-web-app-capable,
-  // but iOS Safari still requires the apple-prefixed tag to honor startup images.
-  other: {
-    "apple-mobile-web-app-capable": "yes",
-  },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "32x32" },
@@ -94,6 +83,20 @@ export default function SiteDocument({ children, locale }: { children: React.Rea
               'html{background-color:#08080a}html[data-theme-resolved="light"]{background-color:#f6f3ec}',
           }}
         />
+        {/* Render iOS PWA tags directly in <head> so Next.js 15 streaming metadata
+            does not defer them into <body> where iOS Add-to-Home-Screen ignores them. */}
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-title" content="Bing Gallery" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+        {appleStartupImages.map((image) => (
+          <link
+            key={image.url}
+            rel="apple-touch-startup-image"
+            href={image.url}
+            media={image.media}
+          />
+        ))}
       </head>
       <body className="bg-stone-950 text-stone-100 antialiased">
         {/* This shell is rendered exclusively by the App Router root layouts. */}
