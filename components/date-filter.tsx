@@ -100,7 +100,7 @@ export default function DateFilter({ name, locale, dictionary, yearOptions, year
 
   return (
     <div ref={containerRef} className="date-filter relative" onKeyDown={open ? handleKeyDown : undefined} onBlur={(event) => {
-      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
+      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) setOpen(false);
     }}>
       <input type="hidden" name={name} value={monthValue ? `${yearValue}-${monthValue}` : yearValue} />
       <button ref={triggerRef} type="button" className="theme-filter-field date-filter-trigger flex h-12 w-full items-center gap-2.5 rounded-xl border px-3.5 text-left outline-none transition focus-visible:ring-2 focus-visible:ring-amber-300"
