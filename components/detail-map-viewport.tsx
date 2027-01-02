@@ -37,11 +37,13 @@ function midpoint(first: Position, second: Position) {
 export default function DetailMapViewport({ positions, initialView, labels }: {
   positions: (Position & { label: string })[];
   initialView: MapView;
-  labels: { map: string; zoomIn: string; zoomOut: string; reset: string };
+  labels: { map: string; zoomIn: string; zoomOut: string; reset: string; wheelHint?: string };
 }) {
   const [view, setView] = useState(initialView);
   const [selectedMarker, setSelectedMarker] = useState<number | null>(null);
   const [hoveredMarker, setHoveredMarker] = useState<number | null>(null);
+  const [showWheelHint, setShowWheelHint] = useState(false);
+  const wheelHintTimer = useRef<number | undefined>(undefined);
   const popupId = useId();
   // The source map stays proportional when the viewport is wider than its viewBox.
   const [visibleWidth, setVisibleWidth] = useState(1);
@@ -58,6 +60,7 @@ export default function DetailMapViewport({ positions, initialView, labels }: {
   const activeMarker = markers.find(({ index }) => index === (hoveredMarker ?? selectedMarker));
   const viewport = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, Position>());
+  const touchAxis = useRef<"x" | "y" | null>(null);
   const markerPress = useRef<{ pointerId: number; origin: Position; moved: boolean } | null>(null);
 
   useEffect(() => {
@@ -77,9 +80,17 @@ export default function DetailMapViewport({ positions, initialView, labels }: {
     if (!element) return;
 
     const handleWheel = (event: WheelEvent) => {
-      // Unmodified scrolling still moves the page.
-      if (!event.ctrlKey) return;
+      if (!event.ctrlKey && !event.metaKey) {
+        if (labels.wheelHint && Math.abs(event.deltaY) > 4) {
+          setShowWheelHint(true);
+          window.clearTimeout(wheelHintTimer.current);
+          wheelHintTimer.current = window.setTimeout(() => setShowWheelHint(false), 1600);
+        }
+        return;
+      }
       event.preventDefault();
+      setShowWheelHint(false);
+      window.clearTimeout(wheelHintTimer.current);
       setSelectedMarker(null);
       setHoveredMarker(null);
       const anchor = relativePosition({ x: event.clientX, y: event.clientY }, element.getBoundingClientRect());
@@ -88,8 +99,11 @@ export default function DetailMapViewport({ positions, initialView, labels }: {
     };
 
     element.addEventListener("wheel", handleWheel, { passive: false });
-    return () => element.removeEventListener("wheel", handleWheel);
-  }, [visibleWidth]);
+    return () => {
+      window.clearTimeout(wheelHintTimer.current);
+      element.removeEventListener("wheel", handleWheel);
+    };
+  }, [labels.wheelHint, visibleWidth]);
 
   function startPointer(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0 || pointers.current.size >= 2) return;
@@ -98,7 +112,10 @@ export default function DetailMapViewport({ positions, initialView, labels }: {
       : null;
     const origin = { x: event.clientX, y: event.clientY };
     if (!pointers.current.size) {
+      touchAxis.current = null;
       markerPress.current = marker ? { pointerId: event.pointerId, origin, moved: false } : null;
+    } else {
+      touchAxis.current = null;
     }
     if (!marker) setSelectedMarker(null);
     pointers.current.set(event.pointerId, origin);
@@ -118,6 +135,21 @@ export default function DetailMapViewport({ positions, initialView, labels }: {
       setSelectedMarker(null);
       setHoveredMarker(null);
     }
+
+    // Let single-finger vertical swipes scroll the page naturally on touch screens.
+    if (event.pointerType === "touch" && pointers.current.size === 1) {
+      const dx = current.x - previous.x;
+      const dy = current.y - previous.y;
+      if (!touchAxis.current) {
+        if (Math.hypot(dx, dy) < 6) return;
+        touchAxis.current = Math.abs(dx) >= Math.abs(dy) ? "x" : "y";
+      }
+      if (touchAxis.current === "y") {
+        pointers.current.delete(event.pointerId);
+        return;
+      }
+    }
+
     pointers.current.set(event.pointerId, current);
     const other = [...pointers.current.entries()].find(([id]) => id !== event.pointerId)?.[1];
     const bounds = event.currentTarget.getBoundingClientRect();
@@ -129,13 +161,19 @@ export default function DetailMapViewport({ positions, initialView, labels }: {
       setView((view) => moveView(view, visibleWidth, from, to, distance / Math.max(1, previousDistance)));
     } else {
       const from = relativePosition(previous, bounds);
-      const to = relativePosition(current, bounds);
+      const to = relativePosition(
+        event.pointerType === "touch" ? { x: current.x, y: previous.y } : current,
+        bounds,
+      );
       setView((view) => moveView(view, visibleWidth, from, to));
     }
   }
 
   function endPointer(event: PointerEvent<HTMLDivElement>) {
     pointers.current.delete(event.pointerId);
+    if (!pointers.current.size) {
+      touchAxis.current = null;
+    }
   }
 
   function zoomBy(factor: number) {
@@ -242,6 +280,14 @@ export default function DetailMapViewport({ positions, initialView, labels }: {
           </div>
         ) : null}
       </div>
+      {labels.wheelHint ? (
+        <div
+          aria-hidden={!showWheelHint}
+          className={`detail-location-map-hint pointer-events-none absolute bottom-2.5 left-2.5 z-20 rounded-full px-2.5 py-1 text-xs font-medium transition-opacity duration-200 sm:bottom-3 sm:left-3 ${showWheelHint ? "opacity-100" : "opacity-0"}`}
+        >
+          {labels.wheelHint}
+        </div>
+      ) : null}
       <div className="detail-location-map-controls absolute right-2 top-2 z-20 flex sm:right-3 sm:top-3">
         <button type="button" aria-label={labels.zoomIn} title={labels.zoomIn} disabled={zoom === maxZoom} onClick={() => zoomBy(zoomStep)}>+</button>
         <button type="button" aria-label={labels.zoomOut} title={labels.zoomOut} disabled={zoom === 1} onClick={() => zoomBy(1 / zoomStep)}>−</button>

@@ -94,7 +94,7 @@ export default function ThemeSwitcher({ initialMode = "system", labels }: ThemeS
   useEffect(() => {
     if (!open) return;
 
-    function handlePointerDown(event: MouseEvent) {
+    function handlePointerDown(event: PointerEvent) {
       if (!containerRef.current?.contains(event.target as Node)) {
         closePanel();
       }
@@ -106,11 +106,11 @@ export default function ThemeSwitcher({ initialMode = "system", labels }: ThemeS
       }
     }
 
-    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("pointerdown", handlePointerDown);
     document.addEventListener("keydown", handleEscape);
 
     return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleEscape);
     };
   }, [open]);
@@ -119,12 +119,17 @@ export default function ThemeSwitcher({ initialMode = "system", labels }: ThemeS
     if (!open) {
       return;
     }
+    if (window.matchMedia("(max-width: 639px)").matches) {
+      return;
+    }
 
     const focusTimer = window.requestAnimationFrame(() => {
       const nextFocusTarget = panelRef.current?.querySelector<HTMLButtonElement>(
+        "[data-theme-option='true'][aria-pressed='true']"
+      ) ?? panelRef.current?.querySelector<HTMLButtonElement>(
         "[data-theme-option='true']"
       );
-      nextFocusTarget?.focus();
+      nextFocusTarget?.focus({ preventScroll: true });
     });
 
     return () => window.cancelAnimationFrame(focusTimer);

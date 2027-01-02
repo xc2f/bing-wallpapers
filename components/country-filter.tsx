@@ -49,10 +49,13 @@ export default function CountryFilter({ locale, value, options, clearHref }: {
         setQuery("");
       }
     }
-    const frame = requestAnimationFrame(() => searchRef.current?.focus());
+    const isMobile = window.matchMedia("(max-width: 639px)").matches;
+    const frame = isMobile
+      ? 0
+      : requestAnimationFrame(() => searchRef.current?.focus({ preventScroll: true }));
     document.addEventListener("pointerdown", dismiss);
     return () => {
-      cancelAnimationFrame(frame);
+      if (frame) cancelAnimationFrame(frame);
       document.removeEventListener("pointerdown", dismiss);
     };
   }, [open]);

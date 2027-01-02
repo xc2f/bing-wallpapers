@@ -8,18 +8,35 @@ interface DetailKeyboardNavigationProps {
   rightHref?: string;
 }
 
-function isEditableTarget(target: EventTarget | null) {
+function shouldIgnoreArrowNavigation(event: KeyboardEvent) {
+  if (
+    event.defaultPrevented ||
+    event.repeat ||
+    event.isComposing ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey
+  ) {
+    return true;
+  }
+
+  if (document.querySelector("dialog:modal")) {
+    return true;
+  }
+
+  const target = event.target;
   if (!(target instanceof HTMLElement)) {
     return false;
   }
 
-  const tagName = target.tagName.toLowerCase();
-
   return (
     target.isContentEditable ||
-    tagName === "input" ||
-    tagName === "textarea" ||
-    tagName === "select"
+    Boolean(
+      target.closest(
+        "input, textarea, select, [role='textbox'], [role='dialog'], .detail-location-map-viewport"
+      )
+    )
   );
 }
 
@@ -31,19 +48,19 @@ export default function DetailKeyboardNavigation({
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.defaultPrevented || isEditableTarget(event.target)) {
+      if (shouldIgnoreArrowNavigation(event)) {
         return;
       }
 
       if (event.key === "ArrowLeft" && leftHref) {
         event.preventDefault();
-        router.push(leftHref);
+        router.replace(leftHref);
         return;
       }
 
       if (event.key === "ArrowRight" && rightHref) {
         event.preventDefault();
-        router.push(rightHref);
+        router.replace(rightHref);
       }
     }
 

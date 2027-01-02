@@ -2,7 +2,7 @@ import OpenWallpaperLink from "@/components/open-wallpaper-link";
 import FavoriteButton from "@/components/favorite-button";
 import detailIndexManifest from "@/db/detail-index-manifest.json";
 import { DetailBrowseProvider } from "@/components/detail-browse-context";
-import DetailBrowseHeader from "@/components/detail-browse-header";
+import DetailBrowseHeader, { DetailBrowseBack } from "@/components/detail-browse-header";
 import DetailBrowseNavigation from "@/components/detail-browse-navigation";
 import { getImageTaxonomy } from "@/lib/image-taxonomy";
 import DetailLocationMap from "@/components/detail-location-map";
@@ -11,6 +11,7 @@ import { getBingHeadline } from "@/lib/bing-headline";
 import TranslationNotice from "@/components/translation-notice";
 import Image from "next/image";
 import DetailTransitionImage from "@/components/detail-transition-image";
+import { resolveWallpaperEarthTarget } from "@/lib/earth-albums";
 import { pageMetadata, siteUrl } from "@/lib/seo";
 import JsonLd from "@/components/json-ld";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -178,20 +179,23 @@ export default async function LocalizedWallpaperDetailPage({ params }: {
       {dictionary.detailLearnMoreOnBing}
     </a>
   ) : null;
+  const earthTarget = resolveWallpaperEarthTarget(wallpaper, currentLocale);
+  const hasBothImageLinks = Boolean(downloadUrl && previewUrl);
+  const hasAnyImageLink = Boolean(downloadUrl || previewUrl);
   const imageActions = (
-    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+    <div className={`grid gap-2.5 ${hasAnyImageLink ? "grid-cols-2" : "grid-cols-1"}`}>
       {downloadUrl && <OpenWallpaperLink href={downloadUrl} label={dictionary.detailOpenFull} />}
       {previewUrl ? (
         <a
           href={previewUrl}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex min-h-11 min-w-0 items-center justify-center break-words rounded-full bg-[rgb(var(--theme-overlay-rgb)/0.055)] px-3 py-2 text-center text-sm font-medium text-[rgb(var(--theme-text-strong-rgb))] transition hover:bg-[rgb(var(--theme-overlay-rgb)/0.1)]"
+          className="inline-flex min-h-11 min-w-0 items-center justify-center break-words rounded-full bg-[rgb(var(--theme-overlay-rgb)/0.055)] px-3 py-2 text-center text-sm font-medium text-[rgb(var(--theme-text-strong-rgb))] transition hover:bg-[rgb(var(--theme-overlay-rgb)/0.1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--theme-accent-ring-rgb))]"
         >
           {dictionary.detailOpenPreview}
         </a>
       ) : null}
-      <div className={downloadUrl && !previewUrl ? "" : "col-span-2"}>
+      <div className={hasBothImageLinks ? "col-span-2" : ""}>
         <FavoriteButton wallpaper={{ ssd, title, imageId: wallpaper.imageId, previewUrl: previewUrl || imageUrl }} locale={currentLocale} />
       </div>
     </div>
@@ -202,7 +206,9 @@ export default async function LocalizedWallpaperDetailPage({ params }: {
       locale={currentLocale}
       ssd={ssd}
       dictionary={{
+        archiveLabel: dictionary.archiveLabel,
         detailBack: dictionary.detailBack,
+        detailBackToSlideshow: dictionary.detailBackToSlideshow,
         themeLabel: dictionary.themeLabel,
         themeDialogLabel: dictionary.themeDialogLabel,
         themeAuto: dictionary.themeAuto,
@@ -241,20 +247,18 @@ export default async function LocalizedWallpaperDetailPage({ params }: {
         <ScrollToTopButton label={dictionary.backToTop} />
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 sm:gap-9">
           <section className="flex flex-col gap-5 sm:gap-6">
-            <DetailBrowseHeader languagePaths={languagePaths} imageId={wallpaper.Ssd} />
+            <DetailBrowseHeader languagePaths={languagePaths} earthTarget={earthTarget} />
 
             <div className="flex flex-col gap-3">
               <div className="w-full min-w-0">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                  <p className="theme-eyebrow text-xs uppercase tracking-[0.26em] sm:text-sm sm:tracking-[0.28em]">
-                    {dictionary.detailLabel}
-                  </p>
-                  <span aria-hidden="true" className="text-stone-600">/</span>
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                  <DetailBrowseBack ssd={wallpaper.Ssd} />
+                  <span aria-hidden="true" className="text-xs text-stone-600 sm:text-sm">·</span>
                   <time className="text-xs font-medium tabular-nums text-stone-400 sm:text-sm">
                     {formattedDate}
                   </time>
                 </div>
-                <h1 className="mt-3 w-full break-words text-3xl font-semibold tracking-tight text-white sm:text-5xl lg:leading-[1.1]">
+                <h1 className="mt-2 w-full break-words text-3xl font-semibold tracking-tight text-white sm:text-5xl lg:leading-[1.1]">
                   {title}
                 </h1>
               </div>

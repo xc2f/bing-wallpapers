@@ -8,7 +8,9 @@ import { isValidLocale, localizePath, type Dictionary, type Locale } from "@/lib
 
 export type DetailBrowseDictionary = Pick<
   Dictionary,
+  | "archiveLabel"
   | "detailBack"
+  | "detailBackToSlideshow"
   | "themeLabel"
   | "themeDialogLabel"
   | "themeAuto"
@@ -27,6 +29,8 @@ interface BrowseContext {
   searchParams: Record<string, string>;
   backHref: string;
   backToFavorites: boolean;
+  backToEarth: boolean;
+  backToSlideshow: boolean;
   createDetailHref: (ssd: string) => string;
 }
 const Context = createContext<BrowseContext | null>(null);
@@ -108,13 +112,21 @@ export function DetailBrowseProvider({ locale, ssd, dictionary, initialNavigatio
   const backSearch = backParams.toString();
   const favoritesLocale = params.get("favoritesLocale");
   const backToFavorites = favoritesLocale !== null && isValidLocale(favoritesLocale);
+  const backToEarth = !backToFavorites && params.get("from") === "earth";
+  const backToSlideshow = !backToFavorites && !backToEarth && params.get("from") === "slideshow";
   const value: BrowseContext = {
     currentLocale: locale,
     dictionary,
     navigation: hasFilters && selection?.key === filterKey ? selection.navigation : initialNavigation,
     searchParams: Object.fromEntries(params),
-    backHref: backToFavorites ? localizePath(favoritesLocale, "/favorites") : localizePath(locale, backSearch ? `?${backSearch}` : ""),
+    backHref: backToFavorites
+      ? localizePath(favoritesLocale, "/favorites")
+      : backToEarth
+        ? localizePath(locale, "/earth")
+        : localizePath(locale, backSearch ? `?${backSearch}` : ""),
     backToFavorites,
+    backToEarth,
+    backToSlideshow,
     createDetailHref: (target) => localizePath(locale, `/wallpaper/${target}${params.size ? `?${params}` : ""}`),
   };
   return <Context.Provider value={value}>

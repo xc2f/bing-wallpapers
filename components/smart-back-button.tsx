@@ -34,10 +34,13 @@ export default function SmartBackButton({
       aria-keyshortcuts="Backspace"
       title={`${label} (Backspace)`}
       onClick={handleClick}
-      className="theme-button-hover inline-flex min-h-11 w-fit max-w-full items-center gap-1.5 rounded-full border border-[rgb(var(--theme-border-rgb)/0.1)] px-3 py-1.5 text-left text-sm font-medium text-stone-400 transition-colors hover:text-stone-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--theme-accent-ring-rgb))] sm:min-h-9"
+      className="theme-button-hover group -mx-2 inline-flex min-h-9 w-fit max-w-full items-center gap-1.5 rounded-lg px-2 py-1 text-left text-xs font-medium text-stone-400 transition-colors hover:text-amber-200 focus-visible:text-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--theme-accent-ring-rgb))] sm:min-h-8 sm:text-sm"
     >
-      <BackArrowIcon />
-      {label}
+      <BackArrowIcon
+        size={15}
+        className="motion-safe:transition-transform motion-safe:duration-150 [@media(hover:hover)]:group-hover:-translate-x-0.5"
+      />
+      <span className="truncate">{label}</span>
     </button>
   );
 }

@@ -185,7 +185,7 @@ function WaterfallDescription({ text, expanded, onToggle, dictionary }: {
           type="button"
           onClick={onToggle}
           aria-expanded={expanded}
-          className="theme-button-hover rounded-md text-xs font-medium text-stone-400 transition hover:text-stone-200"
+          className="theme-button-hover -ml-2 mt-2 inline-flex min-h-8 items-center rounded-md px-2 py-1 text-xs font-medium text-stone-400 transition hover:text-stone-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
         >
           {expanded ? dictionary.waterfallCollapseDescription : dictionary.waterfallExpandDescription}
         </button>
@@ -233,6 +233,7 @@ export default function WaterfallGallery({
   const toolbarRef = useRef<HTMLDivElement | null>(null);
   const toolbarStartRef = useRef<HTMLSpanElement | null>(null);
   const [toolbarStuck, setToolbarStuck] = useState(false);
+  const [viewSwitchTick, setViewSwitchTick] = useState(0);
   const hasRestoredAnchorRef = useRef(false);
   const fetchInFlightRef = useRef<Promise<WaterfallGalleryProps["items"]> | null>(null);
   const [preview, setPreview] = useState<{ item: SlideshowItem; index?: number; trigger: HTMLAnchorElement } | null>(null);
@@ -334,6 +335,7 @@ export default function WaterfallGallery({
     }
 
     setView(nextView);
+    setViewSwitchTick((current) => current + 1);
   }
 
   useLayoutEffect(() => {
@@ -493,24 +495,12 @@ export default function WaterfallGallery({
     const start = toolbarStartRef.current;
     if (!start) return;
 
-    // Match the toolbar's sm:sticky breakpoint and sm:top-2 offset.
-    const stickyViewport = window.matchMedia("(min-width: 640px)");
     const observer = new IntersectionObserver(([entry]) => {
-      setToolbarStuck(stickyViewport.matches && entry.boundingClientRect.bottom < (entry.rootBounds?.top ?? 0));
+      setToolbarStuck(entry.boundingClientRect.bottom < (entry.rootBounds?.top ?? 0));
     }, { rootMargin: "-8px 0px 0px" });
-    const updateObservation = () => {
-      observer.disconnect();
-      if (stickyViewport.matches) {
-        observer.observe(start);
-      } else {
-        setToolbarStuck(false);
-      }
-    };
-    updateObservation();
-    stickyViewport.addEventListener("change", updateObservation);
+    observer.observe(start);
     return () => {
       observer.disconnect();
-      stickyViewport.removeEventListener("change", updateObservation);
     };
   }, []);
 
@@ -786,7 +776,7 @@ export default function WaterfallGallery({
       <span ref={toolbarStartRef} aria-hidden="true" className="pointer-events-none absolute -top-px left-0 size-px" />
       <div
         ref={toolbarRef}
-        className={`relative z-20 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl px-3.5 py-2 sm:sticky sm:top-2.5 sm:rounded-full sm:px-4 ${
+        className={`sticky top-2 z-20 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl px-3.5 py-2 sm:top-2.5 sm:rounded-full sm:px-4 ${
           toolbarStuck
             ? "pointer-events-none border border-transparent"
             : "editorial-gallery-toolbar backdrop-blur-md"
@@ -798,7 +788,7 @@ export default function WaterfallGallery({
           <span className="font-semibold tabular-nums text-stone-100">{countLabel}</span>
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-          <FavoritesLink locale={locale} hidden={toolbarStuck} />
+          <FavoritesLink locale={locale} compact={toolbarStuck} />
           <WaterfallViewOptions locale={locale} view={view} autoColumns={autoColumns} onChange={handleViewChange} compact={toolbarStuck} />
         </div>
       </div>
@@ -810,19 +800,13 @@ export default function WaterfallGallery({
       {!isReady && totalCount > 0 ? (
         <div
           aria-hidden="true"
-          className="grid items-start overflow-hidden motion-safe:animate-pulse"
-          style={{
-            gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 300px), 1fr))",
-            gridAutoRows: 0,
-            gridTemplateRows: "minmax(0, auto)",
-            columnGap: cardAppearance[viewDefaults.appearance].imageGap,
-          }}
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 motion-safe:animate-pulse"
         >
-          {imageOnlyHeights.slice(0, Math.min(items.length, 6)).map((height) => (
+          {Array.from({ length: Math.min(items.length, 6) }, (_, index) => (
             <div
-              key={height}
-              className="bg-stone-900"
-              style={{ height, borderRadius: cardAppearance[viewDefaults.appearance].imageRadius }}
+              key={index}
+              className="aspect-video bg-stone-900"
+              style={{ borderRadius: cardAppearance[viewDefaults.appearance].imageRadius }}
             />
           ))}
         </div>
@@ -839,7 +823,11 @@ export default function WaterfallGallery({
       ) : null}
 
       {isReady && shouldRenderMeta ? (
-        <div className="grid items-start" style={{ gridTemplateColumns, gap: appearance.detailGap }}>
+        <div
+          key={viewSwitchTick ? `meta-${viewSwitchTick}` : "meta-initial"}
+          className={`grid items-start ${viewSwitchTick ? "waterfall-view-stage" : ""}`}
+          style={{ gridTemplateColumns, gap: appearance.detailGap }}
+        >
           {groupedItems.map((group, columnIndex) => (
             <div key={`meta-column-${columnIndex}`} className={view.grid ? "contents" : "flex min-w-0 flex-col"} style={{ gap: appearance.detailGap }}>
               {group.map((item) => {
@@ -913,7 +901,11 @@ export default function WaterfallGallery({
       ) : null}
 
       {isReady && !shouldRenderMeta ? (
-        <div className="grid items-start" style={{ gridTemplateColumns, gap: appearance.imageGap }}>
+        <div
+          key={viewSwitchTick ? `image-${viewSwitchTick}` : "image-initial"}
+          className={`grid items-start ${viewSwitchTick ? "waterfall-view-stage" : ""}`}
+          style={{ gridTemplateColumns, gap: appearance.imageGap }}
+        >
           {groupedItems.map((group, columnIndex) => (
             <div key={`column-${columnIndex}`} className={view.grid ? "contents" : "flex min-w-0 flex-col"} style={{ gap: appearance.imageGap }}>
               {group.map((item) => {
@@ -928,7 +920,7 @@ export default function WaterfallGallery({
                     key={item.ssd}
                     data-waterfall-index={visibleItemIndexMap.get(item.ssd)}
                     data-waterfall-ssd={item.ssd}
-                    className="editorial-gallery-card relative min-w-0 overflow-hidden"
+                    className="editorial-gallery-card group/card relative min-w-0 overflow-hidden"
                     style={{ borderRadius: appearance.imageRadius }}
                   >
                     <PreserveScrollLink
@@ -961,20 +953,32 @@ export default function WaterfallGallery({
                       )}
 
                     </PreserveScrollLink>
+                    {!showTitle && !showDate && (
+                      <PreserveScrollLink
+                        href={createDetailHref(item.detailHref)}
+                        aria-label={item.title}
+                        title={item.title}
+                        className="waterfall-pure-detail-link absolute right-2.5 top-2.5 z-10 inline-flex size-9 items-center justify-center rounded-full bg-black/45 text-[#faf8f5] opacity-0 backdrop-blur-sm transition hover:bg-black/70 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white group-hover/card:opacity-100"
+                      >
+                        <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M5.5 3.5h7v7M12 4 4 12" />
+                        </svg>
+                      </PreserveScrollLink>
+                    )}
                     {(showTitle || showDate) && <div
-                      className={`theme-waterfall-image-caption ${view.grid ? "space-y-0.5 px-3.5 py-3" : "pointer-events-none absolute inset-x-0 bottom-0 space-y-1 px-4 pb-4"}`}
+                      className={`theme-waterfall-image-caption ${view.grid ? "space-y-0.5 px-3.5 py-3" : "pointer-events-none absolute inset-x-0 bottom-0 space-y-1 px-4 pb-3.5"}`}
                       data-grid={view.grid || undefined}
                     >
-                      {showTitle && <p className="break-words text-sm font-semibold leading-5 text-white">
+                      {showTitle && <p className={`break-words text-sm font-semibold leading-5 ${view.grid ? "text-white" : "waterfall-overlay-title"}`}>
                         <PreserveScrollLink
                           href={createDetailHref(item.detailHref)}
                           title={view.grid ? item.title : undefined}
-                          className={`pointer-events-auto block w-fit max-w-full rounded-sm decoration-1 underline-offset-4 transition-colors hover:text-amber-200 hover:underline focus-visible:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current ${view.grid ? "truncate" : ""}`}
+                          className={`pointer-events-auto -my-1 inline-flex max-w-full items-center gap-1 rounded-sm py-1 decoration-1 underline-offset-4 transition-colors hover:underline focus-visible:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${view.grid ? "w-fit hover:text-amber-200" : "waterfall-overlay-link"}`}
                         >
-                          {item.title}
+                          <span className={view.grid ? "truncate" : "min-w-0"}>{item.title}</span>
                         </PreserveScrollLink>
                       </p>}
-                      {showDate && <p className="text-xs tabular-nums text-stone-400">
+                      {showDate && <p className={`text-xs tabular-nums ${view.grid ? "text-stone-400" : "waterfall-overlay-date"}`}>
                         {item.fullDate ?? item.ssd}
                       </p>}
                     </div>}

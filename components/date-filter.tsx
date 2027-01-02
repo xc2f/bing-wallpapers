@@ -61,13 +61,17 @@ export default function DateFilter({ name, locale, dictionary, yearOptions, year
       if (!containerRef.current?.contains(event.target as Node)) setOpen(false);
     }
     document.addEventListener("pointerdown", dismiss);
+    const isMobile = window.matchMedia("(max-width: 639px)").matches;
     const frame = requestAnimationFrame(() => {
       const panel = panelRef.current;
-      const target = panel?.querySelector<HTMLButtonElement>("[data-month][aria-pressed='true']")
-        ?? panel?.querySelector<HTMLButtonElement>("[data-year][aria-pressed='true']")
-        ?? panel?.querySelector<HTMLButtonElement>("button");
-      target?.focus();
-      const year = panel?.querySelector<HTMLElement>("[data-year][aria-pressed='true']");
+      if (!isMobile) {
+        const target = panel?.querySelector<HTMLButtonElement>("[data-month][aria-pressed='true']")
+          ?? panel?.querySelector<HTMLButtonElement>("[data-year][aria-pressed='true']")
+          ?? panel?.querySelector<HTMLButtonElement>("[data-year][data-viewing='true']")
+          ?? panel?.querySelector<HTMLButtonElement>("button");
+        target?.focus({ preventScroll: true });
+      }
+      const year = panel?.querySelector<HTMLElement>("[data-year][aria-pressed='true'], [data-year][data-viewing='true']");
       const rail = year?.parentElement;
       if (year && rail) rail.scrollLeft = year.offsetLeft - rail.offsetLeft - rail.clientWidth / 2 + year.clientWidth / 2;
     });
@@ -129,16 +133,25 @@ export default function DateFilter({ name, locale, dictionary, yearOptions, year
 
       <ResponsivePanel open={open} onClose={() => close(true)} id={panelId} contentRef={panelRef} returnFocusRef={triggerRef} label={dictionary.filterDateDialogLabel} className="date-filter-panel right-0 z-30">
         <div className="date-filter-header">
-          <div className="min-w-0"><p className="date-filter-caption">{dictionary.filterDateLabel}</p><p className="date-filter-year">{yearValue || dictionary.filterAllTime}</p></div>
+          <div className="min-w-0">
+            <p className="date-filter-caption">
+              {yearValue ? dictionary.filterDateLabel : `${dictionary.filterDateLabel} · ${dictionary.filterAllTime}`}
+            </p>
+            <p className="date-filter-year">
+              {monthValue ? `${yearValue} / ${formatMonthLabel(locale, monthValue)}` : yearValue || viewYear || dictionary.filterAllTime}
+            </p>
+          </div>
           <button type="button" onClick={() => close(true)} aria-label={taxonomyUiLabel("close", locale)} className="date-filter-close">
             <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="h-4 w-4"><path d="m5 5 6 6m0-6-6 6" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" /></svg>
           </button>
         </div>
         <div className="date-filter-years" role="group" aria-label={dictionary.activeYear} data-date-group>
-          {yearOptions.map((year) => <button key={year} type="button" data-year aria-pressed={yearValue === year} onClick={() => {
-            setViewYear(year);
-            onChange(year, "");
-          }}>{year}</button>)}
+          {yearOptions.map((year) => <button key={year} type="button" data-year aria-pressed={yearValue === year}
+            data-viewing={!yearValue && viewYear === year ? "true" : undefined}
+            onClick={() => {
+              setViewYear(year);
+              onChange(year, "");
+            }}>{year}</button>)}
         </div>
         <div className="date-filter-months" role="group" aria-label={dictionary.activeMonth} data-date-group>
           {months.map((month) => <button key={month} type="button" data-month disabled={!availableMonths.includes(month)}

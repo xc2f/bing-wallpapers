@@ -1,6 +1,7 @@
 "use client";
 
 import { Children, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useIsomorphicLayoutEffect } from "@/lib/isomorphic-effect";
 
 export default function TaxonomyRow({ label, children, expandLabel, collapseLabel }: {
   label: string;
@@ -15,7 +16,7 @@ export default function TaxonomyRow({ label, children, expandLabel, collapseLabe
   const listRef = useRef<HTMLDivElement>(null);
   const listId = useId();
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const list = listRef.current;
     if (!list || open) return;
     function measure() {

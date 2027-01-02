@@ -3,6 +3,16 @@ import type { WallpaperItem } from "@/lib/archive";
 import { getDictionary, type Locale } from "@/lib/i18n";
 import { wallpaperLocation } from "@/lib/wallpaper-location";
 
+const wheelZoomHints: Record<Locale, string> = {
+  en: "Hold Ctrl / ⌘ + scroll to zoom",
+  zh: "按住 Ctrl / ⌘ + 滚轮缩放地图",
+  es: "Mantén Ctrl / ⌘ + rueda para acercar",
+  fr: "Maintenez Ctrl / ⌘ + molette pour zoomer",
+  de: "Strg / ⌘ + Scrollen zum Zoomen",
+  ja: "Ctrl / ⌘ + スクロールで拡大・縮小",
+  ko: "Ctrl / ⌘ + 스크롤로 지도 확대/축소",
+};
+
 export default function DetailLocationMap({ wallpaper, locale }: {
   wallpaper: WallpaperItem;
   locale: Locale;
@@ -37,6 +47,7 @@ export default function DetailLocationMap({ wallpaper, locale }: {
           zoomIn: dictionary.detailMapZoomIn,
           zoomOut: dictionary.detailMapZoomOut,
           reset: dictionary.detailMapReset,
+          wheelHint: wheelZoomHints[locale],
         }}
       />
       <figcaption className="detail-location-map-caption flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-2.5 sm:px-4">

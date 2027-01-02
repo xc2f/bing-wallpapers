@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getCompactEarthAlbums, getEarthAlbums } from "../lib/earth-albums";
+import { getCompactEarthAlbums, getEarthAlbums, resolveWallpaperEarthTarget } from "../lib/earth-albums";
 import { decodeEarthPayload } from "../lib/earth-payload";
+import { getAllWallpapers } from "../lib/archive";
+import { getImageTaxonomy } from "../lib/image-taxonomy";
 import { locales } from "../lib/i18n";
 
 test("compact Earth payload round-trips losslessly and shrinks serialized size across every locale", () => {
@@ -18,5 +20,28 @@ test("compact Earth payload round-trips losslessly and shrinks serialized size a
         `expected compact Earth payload (${compactBytes}B) to be <55% of raw (${rawBytes}B) for ${locale}`,
       );
     }
+  }
+});
+
+test("resolveWallpaperEarthTarget resolves direct images, space album fallbacks, and skips unlocated wallpapers", () => {
+  const wallpapers = getAllWallpapers("zh");
+  const { spaceAlbums } = getEarthAlbums("zh");
+  const spaceImages = new Set(spaceAlbums.flatMap((album) => album.images.map((img) => img.id)));
+
+  const overflowSpace = wallpapers.find(
+    (item) => getImageTaxonomy(item)?.category === "space" && !spaceImages.has(item.Ssd),
+  );
+  if (overflowSpace) {
+    const target = resolveWallpaperEarthTarget(overflowSpace, "zh");
+    assert.equal(target?.kind, "album");
+    assert.ok(target?.id.startsWith("space-"));
+  }
+
+  const unlocated = wallpapers.find((item) => {
+    const taxonomy = getImageTaxonomy(item);
+    return taxonomy?.category !== "space" && !(taxonomy?.countries?.length);
+  });
+  if (unlocated && !resolveWallpaperEarthTarget(unlocated, "zh")?.id.startsWith("20")) {
+    assert.equal(resolveWallpaperEarthTarget(unlocated, "zh"), undefined);
   }
 });

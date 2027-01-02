@@ -1,9 +1,13 @@
 "use client";
 
 import Image from "next/image";
+import HomeBreadcrumbLink from "@/components/home-breadcrumb-link";
 import PreserveScrollLink from "@/components/preserve-scroll-link";
 import ScrollRestorer from "@/components/scroll-restorer";
 import SmartBackButton from "@/components/smart-back-button";
+import EarthGalleryLink from "@/components/earth-gallery-link";
+import ThemeSwitcher from "@/components/theme-switcher";
+import LocaleSwitcher from "@/components/locale-switcher";
 import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import FavoritesBackupControls from "@/components/favorites-backup-controls";
 import FavoriteIcon from "@/components/favorite-icon";
@@ -15,7 +19,17 @@ import { resizeBingImage } from "@/lib/bing-image";
 import { formatArchiveDate, localizePath, type Dictionary, type Locale } from "@/lib/i18n";
 import { taxonomyUiLabel } from "@/lib/taxonomy-ui-labels";
 
-export type FavoritesGalleryDictionary = Pick<Dictionary, "detailBack" | "archiveLabel" | "waterfallLoading">;
+export type FavoritesGalleryDictionary = Pick<
+  Dictionary,
+  | "archiveLabel"
+  | "detailBack"
+  | "waterfallLoading"
+  | "themeLabel"
+  | "themeDialogLabel"
+  | "themeAuto"
+  | "themeLight"
+  | "themeDark"
+>;
 
 export default function FavoritesGallery({
   locale,
@@ -116,14 +130,32 @@ export default function FavoritesGallery({
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 sm:space-y-8">
       <header className="space-y-5">
-        <div className="editorial-topbar flex items-center justify-between gap-3">
-          <SmartBackButton fallbackHref={localizePath(locale)} label={dictionary.detailBack} scroll />
-          <p className="theme-eyebrow hidden text-xs uppercase tracking-[0.26em] sm:block">
-            {dictionary.archiveLabel}
-          </p>
+        <div className="editorial-topbar flex flex-wrap items-center justify-between gap-3">
+          <div className="editorial-brand-mark min-w-0">
+            <HomeBreadcrumbLink
+              href={localizePath(locale)}
+              className="theme-eyebrow truncate rounded-sm text-xs uppercase tracking-[0.26em] underline-offset-4 transition hover:underline focus-visible:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[rgb(var(--theme-accent-ring-rgb))] sm:text-sm sm:tracking-[0.28em]"
+            >
+              {dictionary.archiveLabel}
+            </HomeBreadcrumbLink>
+          </div>
+          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2.5">
+            <EarthGalleryLink locale={locale} />
+            <ThemeSwitcher
+              labels={{
+                trigger: dictionary.themeLabel,
+                dialog: dictionary.themeDialogLabel,
+                system: dictionary.themeAuto,
+                light: dictionary.themeLight,
+                dark: dictionary.themeDark,
+              }}
+            />
+            <LocaleSwitcher locale={locale} pathname="/favorites" />
+          </div>
         </div>
         <div className="flex flex-col items-start gap-4 md:flex-row md:items-end md:justify-between md:gap-6">
-          <div className="min-w-0 space-y-2.5">
+          <div className="min-w-0 space-y-2">
+            <SmartBackButton fallbackHref={localizePath(locale)} label={dictionary.detailBack} scroll />
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <h1 className="min-w-0 break-words text-3xl font-semibold tracking-tight text-white sm:text-5xl">{labels.page}</h1>
               {ready && available && cards.length > 0 && (

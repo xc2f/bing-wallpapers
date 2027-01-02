@@ -33,9 +33,14 @@ export default async function FavoritesPage({ params }: PageProps) {
       <FavoritesGallery
         locale={locale}
         dictionary={{
-          detailBack: dictionary.detailBack,
           archiveLabel: dictionary.archiveLabel,
+          detailBack: dictionary.detailBack,
           waterfallLoading: dictionary.waterfallLoading,
+          themeLabel: dictionary.themeLabel,
+          themeDialogLabel: dictionary.themeDialogLabel,
+          themeAuto: dictionary.themeAuto,
+          themeLight: dictionary.themeLight,
+          themeDark: dictionary.themeDark,
         }}
         site={{
           name: dictionary.siteTitle,

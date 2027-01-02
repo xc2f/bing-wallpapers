@@ -32,6 +32,8 @@ import {
   WebGLRenderer,
 } from "three";
 import BackArrowIcon from "@/components/back-arrow-icon";
+import FavoriteButton from "@/components/favorite-button";
+import { matchesWallpaperShortcut } from "@/lib/wallpaper-shortcuts";
 import { decodeEarthPayload, type CompactEarthPayload, type EarthAlbum } from "@/lib/earth-payload";
 import { localizePath, type Locale } from "@/lib/i18n";
 import { earthInitialView, visitorCountryCookieName, type EarthInitialView } from "@/lib/earth-initial-view";
@@ -276,6 +278,10 @@ export default function EarthGallery({ payload, locale, initialView }: { payload
   const [lightbox, setLightbox] = useState<{ album: Album; index: number; markerId: string } | null>(null);
   const [returnImageOrigin, setReturnImageOrigin] = useState<ReturnImageOrigin | null>(null);
   const lightboxReturnFocus = useRef<HTMLElement | null>(null);
+  const lightboxCloseRef = useRef<HTMLButtonElement | null>(null);
+  const lightboxDetailsRef = useRef<HTMLAnchorElement | null>(null);
+  const lightboxPointer = useRef<{ id: number; x: number; y: number } | null>(null);
+  const lightboxOpen = Boolean(lightbox);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
 
@@ -310,8 +316,9 @@ export default function EarthGallery({ payload, locale, initialView }: { payload
     // production navigation the gallery state can be absent (for example when
     // the browser restores a cached route), while the image transition payload
     // is still valid and the lightbox may already be present.
-    const hasImageTarget = new URLSearchParams(window.location.search).has("image");
-    if (!hasImageTarget && imageOrigin && imageOrigin.pathname === window.location.pathname && Date.now() - imageOrigin.createdAt < 10_000) {
+    const initialParams = new URLSearchParams(window.location.search);
+    const hasTargetParam = initialParams.has("image") || initialParams.has("album");
+    if (!hasTargetParam && imageOrigin && imageOrigin.pathname === window.location.pathname && Date.now() - imageOrigin.createdAt < 10_000) {
       setReturnImageOrigin(imageOrigin);
     }
     try {
@@ -345,9 +352,13 @@ export default function EarthGallery({ payload, locale, initialView }: { payload
   }, []);
 
   useIsomorphicLayoutEffect(() => {
-    const imageId = new URLSearchParams(window.location.search).get("image");
-    if (!imageId) return;
-    const target = findAlbumForImage(imageId, albums, spaceAlbums);
+    const params = new URLSearchParams(window.location.search);
+    const imageId = params.get("image");
+    const albumId = params.get("album");
+    if (!imageId && !albumId) return;
+    const target = imageId
+      ? findAlbumForImage(imageId, albums, spaceAlbums)
+      : findAlbumById(albumId ?? undefined, albums, spaceAlbums);
     if (!target) return;
     view.current.lon = target.coordinates?.[0] ?? view.current.lon;
     view.current.lat = target.coordinates?.[1] ?? view.current.lat;
@@ -356,6 +367,14 @@ export default function EarthGallery({ payload, locale, initialView }: { payload
     setSelected(target);
     lastActivity.current = performance.now();
   }, [albums, spaceAlbums]);
+
+  useEffect(() => {
+    if (!lightboxOpen) return;
+    const frame = requestAnimationFrame(() => {
+      lightboxCloseRef.current?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [lightboxOpen]);
 
   const consumedReturnImageOrigin = useRef<ReturnImageOrigin | null>(null);
 
@@ -1309,10 +1328,21 @@ export default function EarthGallery({ payload, locale, initialView }: { payload
       lastActivity.current = performance.now();
       inertia.current.reset();
       if (lightbox) {
-        if (event.key === "Escape") { event.preventDefault(); closeLightbox(); return; }
-        if (event.key === "ArrowLeft") { event.preventDefault(); stepLightbox(-1); return; }
-        if (event.key === "ArrowRight") { event.preventDefault(); stepLightbox(1); return; }
-        if ((event.target as Element).closest("button")) return;
+        if (event.key === "Escape" || matchesWallpaperShortcut(event.nativeEvent, "backspace")) {
+          event.preventDefault();
+          closeLightbox();
+          return;
+        }
+        if (matchesWallpaperShortcut(event.nativeEvent, "o")) {
+          event.preventDefault();
+          lightboxDetailsRef.current?.click();
+          return;
+        }
+        if (!event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+          if (event.key === "ArrowLeft") { event.preventDefault(); stepLightbox(-1); return; }
+          if (event.key === "ArrowRight") { event.preventDefault(); stepLightbox(1); return; }
+        }
+        return;
       }
       if (event.key === "Escape" && selected) {
         event.preventDefault();
@@ -1369,7 +1399,7 @@ export default function EarthGallery({ payload, locale, initialView }: { payload
       if (!pointers.current.size) event.currentTarget.removeAttribute("data-dragging");
     }}>
     <canvas ref={canvas} className="earth-canvas" aria-hidden="true" />
-    <button type="button" className="earth-back"
+    <button type="button" className="earth-back" inert={lightboxOpen || undefined}
       onPointerEnter={() => {
         if (backPrefetched.current) return;
         backPrefetched.current = true;
@@ -1445,7 +1475,7 @@ export default function EarthGallery({ payload, locale, initialView }: { payload
         </svg>
       </button>
     </div>}
-    <div className="earth-orbit" aria-label={spaceLabel}>
+    <div className="earth-orbit" aria-label={spaceLabel} inert={lightboxOpen || undefined}>
       {spaceAlbums.map(album => <button type="button" hidden key={album.id} className="earth-orbit-card"
         ref={element => { if (element) orbitCards.current.set(album.id, element); else orbitCards.current.delete(album.id); }}
         aria-label={`${album.label} · ${album.count} ${copy.wallpapersUnit}`} aria-pressed={selected?.id === album.id}
@@ -1454,7 +1484,7 @@ export default function EarthGallery({ payload, locale, initialView }: { payload
         <span className="earth-orbit-caption"><span>{album.label}</span><span>{album.count}</span></span>
       </button>)}
     </div>
-    <div className="earth-locations">{albums.filter(a => a.coordinates).map(album => <button
+    <div className="earth-locations" inert={lightboxOpen || undefined}>{albums.filter(a => a.coordinates).map(album => <button
       key={album.id} hidden ref={element => { if (element) markers.current.set(album.id, element); else markers.current.delete(album.id); }}
       className="earth-location" data-coordinate-type={album.coordinateType ?? "country"}
       aria-label={`${album.label} · ${album.coordinateType === "precise" ? copy.exactLocation : copy.countryOverview} · ${album.count} ${copy.wallpapersUnit}`}
@@ -1491,31 +1521,60 @@ export default function EarthGallery({ payload, locale, initialView }: { payload
       </span>}
     </button>)}</div>
     {lightbox && <div className="earth-lightbox" role="dialog" aria-modal="true" aria-label={lightbox.album.label}
+      onPointerDown={event => {
+        if (!event.isPrimary || event.button !== 0 || (event.target as Element).closest("button, a")) {
+          lightboxPointer.current = null;
+          return;
+        }
+        lightboxPointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      }}
+      onPointerCancel={() => { lightboxPointer.current = null; }}
+      onPointerUp={event => {
+        const start = lightboxPointer.current;
+        lightboxPointer.current = null;
+        if (!start || start.id !== event.pointerId || lightbox.album.images.length <= 1) return;
+        const dx = event.clientX - start.x;
+        const dy = event.clientY - start.y;
+        if (event.pointerType === "touch" && Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          stepLightbox(dx > 0 ? -1 : 1);
+        }
+      }}
       onClick={event => { if (event.target === event.currentTarget) closeLightbox(); }}>
-      <button type="button" className="earth-lightbox-close" aria-label={copy.closeImage} onClick={() => closeLightbox()}>
+      <button ref={lightboxCloseRef} type="button" className="earth-lightbox-close" aria-keyshortcuts="Escape Backspace" aria-label={copy.closeImage} title={copy.closeImage} onClick={() => closeLightbox()}>
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
       </button>
       {lightbox.album.images.length > 1 && <>
-        <button type="button" className="earth-lightbox-nav earth-lightbox-prev" aria-label={copy.previousImage} onClick={() => stepLightbox(-1)}>
+        <button type="button" className="earth-lightbox-nav earth-lightbox-prev" aria-label={copy.previousImage} title={copy.previousImage} onClick={() => stepLightbox(-1)}>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12.5 4-6 6 6 6"/></svg>
         </button>
-        <button type="button" className="earth-lightbox-nav earth-lightbox-next" aria-label={copy.nextImage} onClick={() => stepLightbox(1)}>
+        <button type="button" className="earth-lightbox-nav earth-lightbox-next" aria-label={copy.nextImage} title={copy.nextImage} onClick={() => stepLightbox(1)}>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7.5 4 6 6-6 6"/></svg>
         </button>
       </>}
       <Image className="earth-lightbox-image" src={lightbox.album.images[lightbox.index].image} alt={lightbox.album.images[lightbox.index].title}
         width={1280} height={800} sizes="(max-width: 640px) 92vw, 78vw" priority />
       <div className="earth-lightbox-caption">
-        <span>{lightbox.album.images[lightbox.index].title}</span>
-        <span>{lightbox.album.label} · {lightbox.index + 1} / {lightbox.album.count}</span>
-        <Link className="earth-lightbox-details" href={`${lightbox.album.images[lightbox.index].href}?from=earth`}>
-          {copy.viewDetails}
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9m-3.5-3.5L12 8l-3.5 3.5"/></svg>
-        </Link>
+        <span className="earth-lightbox-title">{lightbox.album.images[lightbox.index].title}</span>
+        <span className="earth-lightbox-meta">{lightbox.album.label} · {lightbox.index + 1} / {lightbox.album.count}</span>
+        <div className="earth-lightbox-actions">
+          <FavoriteButton
+            wallpaper={{
+              ssd: lightbox.album.images[lightbox.index].id,
+              title: lightbox.album.images[lightbox.index].title,
+              previewUrl: lightbox.album.images[lightbox.index].image,
+            }}
+            locale={locale}
+            controlClass="earth-lightbox-favorite"
+          />
+          <Link ref={lightboxDetailsRef} aria-keyshortcuts="O" title={`${copy.viewDetails} (O)`} className="earth-lightbox-details" href={`${lightbox.album.images[lightbox.index].href}?from=earth`}>
+            {copy.viewDetails}
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9m-3.5-3.5L12 8l-3.5 3.5"/></svg>
+          </Link>
+        </div>
       </div>
     </div>}
     {error && <button className="earth-retry" onClick={() => { setError(false); setRetry(n => n + 1); }}>{copy.loadErrorRetry}</button>}
-    {selected && <aside id="earth-collection" className="earth-album" aria-label={selected.label} key={selected.id}>
+    {selected && <aside id="earth-collection" className="earth-album" aria-label={selected.label} key={selected.id} inert={lightboxOpen || undefined}>
       <div className="earth-album-topbar">
         <span>{!selected.coordinates ? copy.spaceCollectionBadge : copy.regionCollectionBadge}{selected.coordinates && <span className="earth-album-code">/ {selected.id}</span>}</span>
         <button className="earth-album-close" aria-label={copy.closeCollection} onClick={() => closeCollection()}>

@@ -149,13 +149,11 @@ export default async function LocalizedHomePage({
                   dark: dictionary.themeDark,
                 }}
               />
-              <div className="min-w-0">
-                <LocaleSwitcher
-                  locale={locale}
-                  pathname="/"
-                  searchParams={Object.fromEntries(Object.entries(resolvedSearchParams).filter(([key]) => key !== "mode"))}
-                />
-              </div>
+              <LocaleSwitcher
+                locale={locale}
+                pathname="/"
+                searchParams={Object.fromEntries(Object.entries(resolvedSearchParams).filter(([key]) => key !== "mode"))}
+              />
             </div>
           </div>
 

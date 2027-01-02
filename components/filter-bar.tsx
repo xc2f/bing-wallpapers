@@ -5,6 +5,7 @@ import FilterHeading from "@/components/filter-heading";
 import DateFilter, { type DateFilterDictionary } from "@/components/date-filter";
 import ResponsivePanel from "@/components/responsive-panel";
 import { resetWaterfallFilterScroll } from "@/lib/waterfall-filter-navigation";
+import { useIsomorphicLayoutEffect } from "@/lib/isomorphic-effect";
 
 import type { ReactNode } from "react";
 import type { SearchExample } from "@/lib/search-examples";
@@ -119,7 +120,7 @@ export default function FilterBar({
     setQuery(initialQuery);
   }, [initialQuery, isComposing, isSearchFocused]);
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const savedValue = window.localStorage.getItem(collapseStorageKey);
     setCollapsed(savedValue === null ? defaultCollapsed : savedValue === "true");
     setStorageReady(true);
@@ -368,7 +369,7 @@ export default function FilterBar({
           aria-hidden="true"
           className="filter-loading-top"
         />
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4 pt-3">
+        <form onSubmit={handleSubmit} className={`flex flex-col gap-4 ${collapsed && summaryItems.length === 0 && !footer && !resultSummary ? "pt-2" : "pt-3"}`}>
 
           <div id={filterContentId} hidden={collapsed} className="space-y-3">
             {!collapsed ? (
@@ -484,19 +485,9 @@ export default function FilterBar({
               {summaryActions()}
             </div>
           ) : collapsed ? (
-            <div className="flex items-center gap-2 px-1 text-xs leading-5 tracking-[0.08em] text-stone-500">
+            <p className="px-1 text-xs leading-5 tracking-[0.04em] text-stone-500">
               {dictionary.filterSummaryAll}
-              <span aria-hidden="true" className="text-stone-700">
-                ·
-              </span>
-              <button
-                type="button"
-                onClick={() => setCollapsed(false)}
-                className="text-amber-200/80 transition hover:text-amber-100"
-              >
-                {dictionary.filterExpand}
-              </button>
-            </div>
+            </p>
           ) : null}
 
           {footer || resultSummary ? <div className="flex flex-col gap-3 section-divider pt-4 sm:flex-row sm:items-center sm:justify-between">

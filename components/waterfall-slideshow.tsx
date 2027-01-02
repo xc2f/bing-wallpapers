@@ -20,13 +20,13 @@ export interface SlideshowItem {
 }
 
 const labels = {
-  en: ["Image preview", "Close", "Previous", "Next", "Play", "Pause", "View details", "Could not load more images. Try again."],
-  zh: ["图片预览", "关闭", "上一张", "下一张", "播放", "暂停", "查看详情", "加载更多图片失败，请再试一次。"],
-  es: ["Vista previa", "Cerrar", "Anterior", "Siguiente", "Reproducir", "Pausar", "Ver detalles", "No se pudieron cargar más imágenes. Inténtalo de nuevo."],
-  fr: ["Aperçu", "Fermer", "Précédente", "Suivante", "Lire", "Pause", "Voir les détails", "Impossible de charger d’autres images. Réessayez."],
-  de: ["Bildvorschau", "Schließen", "Zurück", "Weiter", "Abspielen", "Pause", "Details ansehen", "Weitere Bilder konnten nicht geladen werden. Erneut versuchen."],
-  ja: ["画像プレビュー", "閉じる", "前へ", "次へ", "再生", "一時停止", "詳細を見る", "画像を読み込めませんでした。もう一度お試しください。"],
-  ko: ["이미지 미리보기", "닫기", "이전", "다음", "재생", "일시 정지", "상세 보기", "이미지를 더 불러오지 못했습니다. 다시 시도하세요."],
+  en: ["Image preview", "Close", "Previous", "Next", "Play", "Pause", "View details", "Could not load more images. Try again.", "Fit full image", "Fill screen"],
+  zh: ["图片预览", "关闭", "上一张", "下一张", "播放", "暂停", "查看详情", "加载更多图片失败，请再试一次。", "完整显示", "铺满屏幕"],
+  es: ["Vista previa", "Cerrar", "Anterior", "Siguiente", "Reproducir", "Pausar", "Ver detalles", "No se pudieron cargar más imágenes. Inténtalo de nuevo.", "Ajustar imagen", "Llenar pantalla"],
+  fr: ["Aperçu", "Fermer", "Précédente", "Suivante", "Lire", "Pause", "Voir les détails", "Impossible de charger d’autres images. Réessayez.", "Image entière", "Remplir l’écran"],
+  de: ["Bildvorschau", "Schließen", "Zurück", "Weiter", "Abspielen", "Pause", "Details ansehen", "Weitere Bilder konnten nicht geladen werden. Erneut versuchen.", "Ganzes Bild", "Bildschirm füllen"],
+  ja: ["画像プレビュー", "閉じる", "前へ", "次へ", "再生", "一時停止", "詳細を見る", "画像を読み込めませんでした。もう一度お試しください。", "全体を表示", "画面に合わせる"],
+  ko: ["이미지 미리보기", "닫기", "이전", "다음", "재생", "일시 정지", "상세 보기", "이미지를 더 불러오지 못했습니다. 다시 시도하세요.", "전체 보기", "화면 채우기"],
 } as const satisfies Record<Locale, readonly string[]>;
 
 const SLIDE_DURATION_MS = 7000;
@@ -40,6 +40,8 @@ const controlPaths = {
   next: "m9 6 6 6-6 6",
   play: "M9 5v14l11-7z",
   pause: "M9 5v14m6-14v14",
+  fit: "M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5",
+  fill: "M4 9h5V4m6 0v5h5M9 20v-5H4m11 5v-5h5",
 } as const;
 
 function ControlIcon({ name }: { name: keyof typeof controlPaths }) {
@@ -66,7 +68,7 @@ export default function WaterfallSlideshow({
   locale: Locale;
   loadingLabel: string;
 }) {
-  const [heading, close, previous, next, play, pause, details, loadError] = labels[locale];
+  const [heading, close, previous, next, play, pause, details, loadError, fitImage, fillScreen] = labels[locale];
   const [{ item, index }, setSlide] = useState(() => ({
     item: initialItem,
     index: initialIndex ?? itemsOffset + items.findIndex((entry) => entry.ssd === initialItem.ssd),
@@ -86,16 +88,20 @@ export default function WaterfallSlideshow({
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [controlsHidden, setControlsHidden] = useState(false);
+  const [containMode, setContainMode] = useState(() =>
+    typeof window !== "undefined" && window.matchMedia("(max-width: 639px) and (orientation: portrait)").matches
+  );
   const dialogRef = useRef<HTMLDialogElement>(null);
   const detailsLinkRef = useRef<HTMLAnchorElement>(null);
   const playbackButtonRef = useRef<HTMLButtonElement>(null);
   const mountedRef = useRef(false);
   const loadingRef = useRef(false);
   const controlsTimerRef = useRef<number | undefined>(undefined);
-  const imagePointerRef = useRef<{ id: number; x: number; y: number; toggleOnTap: boolean } | null>(null);
+  const imagePointerRef = useRef<{ id: number; x: number; y: number } | null>(null);
   const canPlay = totalCount > 1;
-  const controlsVisible = !playing || !controlsHidden || failed;
+  const controlsVisible = !controlsHidden || failed;
   const controlsVisibility = controlsVisible ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0";
+  const imageFitClass = containMode ? "object-contain" : "object-cover";
   const getSlideUrl = useCallback((slide: SlideshowItem) => {
     const { wallpaperUrl, previewUrl } = slide;
     return wallpaperUrl && !failedWallpaperUrls.has(wallpaperUrl) ? wallpaperUrl : previewUrl;
@@ -123,6 +129,17 @@ export default function WaterfallSlideshow({
     if (playing) {
       controlsTimerRef.current = window.setTimeout(() => setControlsHidden(true), 3000);
     }
+  }, [playing]);
+
+  const toggleControlsVisibility = useCallback(() => {
+    window.clearTimeout(controlsTimerRef.current);
+    setControlsHidden((current) => {
+      const nextHidden = !current;
+      if (!nextHidden && playing) {
+        controlsTimerRef.current = window.setTimeout(() => setControlsHidden(true), 3000);
+      }
+      return nextHidden;
+    });
   }, [playing]);
 
   useEffect(() => {
@@ -390,8 +407,11 @@ export default function WaterfallSlideshow({
         onClose();
       }}
       onFocusCapture={revealControls}
-      onPointerMove={revealControls}
-      onPointerDown={revealControls}
+      onPointerMove={(event) => {
+        if (playing && event.pointerType === "mouse") {
+          revealControls();
+        }
+      }}
       onKeyDown={(event) => {
         revealControls();
         if (event.key === "Escape" || matchesWallpaperShortcut(event.nativeEvent, "backspace")) {
@@ -436,7 +456,6 @@ export default function WaterfallSlideshow({
             id: event.pointerId,
             x: event.clientX,
             y: event.clientY,
-            toggleOnTap: event.pointerType !== "touch" || controlsVisible,
           };
         }}
         onPointerCancel={() => { imagePointerRef.current = null; }}
@@ -449,8 +468,8 @@ export default function WaterfallSlideshow({
           const dy = event.clientY - start.y;
           if (event.pointerType === "touch" && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) {
             void move(dx > 0 ? -1 : 1);
-          } else if (start.toggleOnTap && Math.hypot(dx, dy) < 10) {
-            togglePlayback();
+          } else if (Math.hypot(dx, dy) < 10) {
+            toggleControlsVisibility();
           }
         }}
       >
@@ -464,7 +483,7 @@ export default function WaterfallSlideshow({
             loading="eager"
             draggable={false}
             referrerPolicy="no-referrer"
-            className="select-none object-cover"
+            className={`select-none ${imageFitClass}`}
           />
         )}
         {imageLayers.map((image) => {
@@ -490,7 +509,7 @@ export default function WaterfallSlideshow({
                 animationDuration: `${SLIDE_DURATION_MS}ms`,
                 animationPlayState: active && playing ? "running" : "paused",
               }}
-              className={`select-none bg-black object-cover motion-safe:transition-opacity motion-safe:duration-200 ${hidden ? "opacity-0" : "opacity-100"} ${active || outgoing ? "waterfall-slideshow-zoom" : ""}`}
+              className={`select-none bg-black ${imageFitClass} motion-safe:transition-opacity motion-safe:duration-200 ${hidden ? "opacity-0" : "opacity-100"} ${(active || outgoing) && !containMode ? "waterfall-slideshow-zoom" : ""}`}
             />
           );
         })}
@@ -543,6 +562,16 @@ export default function WaterfallSlideshow({
             <div className="flex min-h-0 flex-col items-end gap-2 overflow-hidden sm:overflow-visible">
               {(loading || failed) && <p className="text-right text-xs text-[#d6d3d1]" role="status">{loading ? loadingLabel : loadError}</p>}
               <div className={`flex flex-wrap justify-end gap-2 p-1 pt-3 motion-safe:transition-opacity sm:p-0 ${controlsVisibility}`}>
+                <button
+                  type="button"
+                  aria-label={containMode ? fillScreen : fitImage}
+                  aria-pressed={containMode}
+                  title={containMode ? fillScreen : fitImage}
+                  className={controlClass}
+                  onClick={() => setContainMode((current) => !current)}
+                >
+                  <ControlIcon name={containMode ? "fill" : "fit"} />
+                </button>
                 <FavoriteButton
                   wallpaper={{ ssd: displayed.item.ssd, imageId: displayed.item.imageId, title: displayed.item.title, previewUrl: displayed.item.previewUrl }}
                   locale={locale}
