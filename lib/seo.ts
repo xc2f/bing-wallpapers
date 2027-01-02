@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getWallpaperBySsd } from "@/lib/archive";
+import { getWallpaperSsd } from "@/lib/archive";
 import { defaultLocale, getDictionary, htmlLangMap, locales, localizePath, type Locale } from "@/lib/i18n";
 
 // BASE_URL belongs to the Bing image host; the public site has its own origin.
@@ -11,11 +11,17 @@ export function siteUrl(path = "/") {
 
 export function languageAlternates(path = "") {
   const detailSsd = path.match(/^\/wallpaper\/([^/?]+)/)?.[1];
-  const availableLocales = locales.filter((locale) => detailSsd
-    ? Boolean(getWallpaperBySsd(detailSsd, locale))
-    : true);
-  const localizedUrl = (locale: Locale) => siteUrl(localizePath(locale, detailSsd
-    ? `/wallpaper/${getWallpaperBySsd(detailSsd, locale)!.Ssd}`
+  const resolvedByLocale = detailSsd
+    ? new Map(
+        locales.flatMap((locale) => {
+          const targetSsd = getWallpaperSsd(detailSsd, locale);
+          return targetSsd ? [[locale, targetSsd] as const] : [];
+        }),
+      )
+    : undefined;
+  const availableLocales = resolvedByLocale ? [...resolvedByLocale.keys()] : locales;
+  const localizedUrl = (locale: Locale) => siteUrl(localizePath(locale, resolvedByLocale
+    ? `/wallpaper/${resolvedByLocale.get(locale)!}`
     : path));
   return Object.fromEntries([
     ...availableLocales.map((locale) => [htmlLangMap[locale], localizedUrl(locale)]),

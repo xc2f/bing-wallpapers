@@ -23,6 +23,11 @@ export function getLocaleWallpapersRaw(locale: Locale): WallpaperItem[] {
   return wallpaperArchive.mediaContents[locale] ?? [];
 }
 
+export function getLocaleSelectedSsds(_locale: Locale): string[] | undefined {
+  void _locale;
+  return undefined;
+}
+
 export function getKnownArchiveIds(): Set<string> {
   knownArchiveIds ??= new Set(
     Object.values(wallpaperArchive.mediaContents).flatMap((items) => items.map((item) => item.Ssd)),

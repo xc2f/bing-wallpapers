@@ -22,6 +22,7 @@ import {
   getAllWallpapers,
   getRelatedWallpapers,
   getWallpaperBySsd,
+  getWallpaperSsd,
   getWallpaperBingUrl,
   getTranslationSource,
   toAbsoluteUrl,
@@ -36,12 +37,9 @@ import {
   type Locale,
 } from "@/lib/i18n";
 
-// Prerender recent detail pages into static assets; older archive entries and
-// cross-timezone SSD redirects render on demand without bloating every deploy.
-const PRERENDER_DETAIL_LIMIT = Math.max(
-  1,
-  Number.parseInt(process.env.PRERENDER_DETAIL_LIMIT ?? "60", 10) || 60,
-);
+// All known detail pages are generated at build time so Cloudflare Workers Free
+// serves every detail page via static cache interception (~1ms CPU) without loading NextServer.
+export const dynamicParams = false;
 
 function splitDescriptionIntoParagraphs(description: string, locale: Locale) {
   const normalized = description.trim();
@@ -71,7 +69,7 @@ function splitDescriptionIntoParagraphs(description: string, locale: Locale) {
 
 export async function generateStaticParams() {
   return locales.flatMap((locale) =>
-    getAllWallpapers(locale).slice(0, PRERENDER_DETAIL_LIMIT).map((wallpaper) => ({
+    getAllWallpapers(locale).map((wallpaper) => ({
       locale,
       ssd: wallpaper.Ssd,
     }))
@@ -140,8 +138,8 @@ export default async function LocalizedWallpaperDetailPage({ params }: {
     related: initialNavigation.related.map((item) => toCard(item)!),
   };
   const languagePaths = Object.fromEntries(locales.map((option) => {
-    const target = getWallpaperBySsd(ssd, option);
-    return [option, localizePath(option, target ? `/wallpaper/${target.Ssd}` : "")];
+    const targetSsd = getWallpaperSsd(ssd, option);
+    return [option, localizePath(option, targetSsd ? `/wallpaper/${targetSsd}` : "")];
   })) as Record<Locale, string>;
   const taxonomy = getImageTaxonomy(wallpaper);
   const title = wallpaper.ImageContent?.Title ?? wallpaper.Ssd;

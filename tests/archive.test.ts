@@ -4,7 +4,7 @@ import { NextRequest } from "next/server";
 import data from "../db/media_contents.json";
 import { GET } from "../app/api/waterfall/route";
 import {
-  getAllWallpapers, getWallpaperBySsd, getAdjacentWallpapers, selectWallpaperRecords,
+  getAllWallpapers, getWallpaperBySsd, getWallpaperSsd, getAdjacentWallpapers, selectWallpaperRecords,
   getRelatedWallpapers, getTranslationSource, getWallpaperMapLocation, searchWallpapers,
 } from "../lib/archive";
 import { locales, formatArchiveDate } from "../lib/i18n";
@@ -53,6 +53,12 @@ test("each locale only shows its own records without English fallback", () => {
     }
   }
   assert.equal(getWallpaperBySsd("missing", "zh"), undefined);
+  assert.equal(getWallpaperSsd("missing", "zh"), undefined);
+  for (const locale of locales) {
+    for (const item of fallback.slice(0, 30)) {
+      assert.equal(getWallpaperSsd(item.Ssd, locale), getWallpaperBySsd(item.Ssd, locale)?.Ssd);
+    }
+  }
 });
 
 test("search and detail navigation stay within the selected archive", () => {

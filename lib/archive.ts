@@ -2,7 +2,7 @@ import { localizeBingMapLabel, normalizeArchiveMapLocation, parseBingMapLocation
 import { searchWallpapers } from "@/lib/wallpaper-search";
 export { searchWallpapers, getSearchHighlightTerms, hasWallpaperSearchMatch } from "@/lib/wallpaper-search";
 import { filterWallpapersByTaxonomy, getImageTaxonomy } from "@/lib/image-taxonomy";
-import { getFallbackMapLocation, getKnownArchiveIds, getLocaleWallpapersRaw } from "@/lib/archive-data";
+import { getFallbackMapLocation, getKnownArchiveIds, getLocaleSelectedSsds, getLocaleWallpapersRaw } from "@/lib/archive-data";
 import { getWallpaperFilters, wallpaperFilterKeys, type WallpaperFilters } from "@/lib/wallpaper-filters";
 import { defaultLocale, type Locale } from "@/lib/i18n";
 
@@ -140,6 +140,31 @@ export function getWallpaperBySsd(ssd: string, locale: Locale = defaultLocale) {
   const exact = archive.indexes.get(ssd);
   if (exact) return exact;
   return getKnownArchiveIds().has(ssd) ? archive.dates.get(archiveDateKey(ssd)) : undefined;
+}
+
+const ssdIndexesByLocale = new Map<Locale, {
+  exact: Set<string>;
+  dates: Map<string, string>;
+}>();
+
+export function getWallpaperSsd(ssd: string, locale: Locale = defaultLocale): string | undefined {
+  if (archivesByLocale.has(locale)) {
+    return getWallpaperBySsd(ssd, locale)?.Ssd;
+  }
+  const selectedSsds = getLocaleSelectedSsds(locale);
+  if (!selectedSsds) {
+    return getWallpaperBySsd(ssd, locale)?.Ssd;
+  }
+  let index = ssdIndexesByLocale.get(locale);
+  if (!index) {
+    index = {
+      exact: new Set(selectedSsds),
+      dates: new Map(selectedSsds.map((itemSsd) => [archiveDateKey(itemSsd), itemSsd])),
+    };
+    ssdIndexesByLocale.set(locale, index);
+  }
+  if (index.exact.has(ssd)) return ssd;
+  return getKnownArchiveIds().has(ssd) ? index.dates.get(archiveDateKey(ssd)) : undefined;
 }
 
 function getLocalMapLocation(wallpaper: WallpaperItem) {

@@ -5,6 +5,7 @@ import type { WallpaperItem } from "@/lib/archive";
 
 interface RuntimeMeta {
   knownArchiveIds: string[];
+  selectedSsdsByLocale?: Partial<Record<Locale, string[]>>;
   mapLocationsByImage: Record<string, { location: MapLocation; title?: string }>;
 }
 
@@ -14,6 +15,10 @@ let knownArchiveIds: Set<string> | undefined;
 function getMeta(): RuntimeMeta {
   cachedMeta ??= require("@/db/runtime/meta.json") as RuntimeMeta;
   return cachedMeta;
+}
+
+export function getLocaleSelectedSsds(locale: Locale): string[] | undefined {
+  return getMeta().selectedSsdsByLocale?.[locale];
 }
 
 // Each locale JSON is required lazily inside its own branch so Webpack emits

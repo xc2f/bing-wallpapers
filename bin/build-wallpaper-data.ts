@@ -87,17 +87,32 @@ for (const items of Object.values(mediaContents)) {
   }
 }
 
+const selectedByLocale = Object.fromEntries(
+  Object.entries(mediaContents).map(([locale, items]) => [
+    locale,
+    selectRuntimeRecords(items),
+  ]),
+);
+
+const selectedSsdsByLocale = Object.fromEntries(
+  Object.entries(selectedByLocale).map(([locale, items]) => [
+    locale,
+    items.map((item) => item.Ssd),
+  ]),
+);
+
 await Promise.all([
-  ...Object.entries(mediaContents).map(([locale, items]) =>
+  ...Object.entries(selectedByLocale).map(([locale, items]) =>
     writeFile(
       new URL(`${locale}.json`, runtimeDir),
-      JSON.stringify(selectRuntimeRecords(items).map(selectRuntimeFields)),
+      JSON.stringify(items.map(selectRuntimeFields)),
     ),
   ),
   writeFile(
     new URL("meta.json", runtimeDir),
     JSON.stringify({
       knownArchiveIds: [...knownArchiveIds],
+      selectedSsdsByLocale,
       mapLocationsByImage,
     }),
   ),
