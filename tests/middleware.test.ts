@@ -51,6 +51,12 @@ test("opening a language page remembers the explicit language choice", () => {
     headers: { cookie: `preferred-locale=${cookie?.value}` },
   }));
   assert.equal(revisit.headers.get("location"), `${origin}/es`);
+  assert.equal(revisit.headers.get("set-cookie"), null);
+
+  const sameLocaleVisit = middleware(new NextRequest(`${origin}/es/wallpaper/20260512`, {
+    headers: { cookie: "preferred-locale=es" },
+  }));
+  assert.equal(sameLocaleVisit.headers.get("set-cookie"), null);
 });
 
 test("first visits use the browser language and preserve the query string", () => {

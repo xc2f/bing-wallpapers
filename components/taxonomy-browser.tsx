@@ -3,12 +3,11 @@ import WaterfallFilterLink from "@/components/waterfall-filter-link";
 import TaxonomyRow from "@/components/taxonomy-row";
 import CountryFilter from "@/components/country-filter";
 import Image from "next/image";
-import { toAbsoluteUrl, type WallpaperItem } from "@/lib/archive";
-import { filterWallpapersByTaxonomy, getImageTaxonomy, getTaxonomyCounts } from "@/lib/image-taxonomy";
+import type { WallpaperItem } from "@/lib/archive";
+import { filterWallpapersByTaxonomy, getCategoryPreviews, getTaxonomyCounts } from "@/lib/image-taxonomy";
 import { localizePath, type Locale } from "@/lib/i18n";
 import { filterLabelWidths, taxonomyUiLabel } from "@/lib/taxonomy-ui-labels";
 import { countryFlag, taxonomyLabel } from "@/lib/taxonomy-labels";
-import { resizeBingImage } from "@/lib/bing-image";
 
 const categoryOrder = ["nature", "animals", "plants", "architecture", "cities", "culture", "space", "other"];
 
@@ -47,12 +46,7 @@ export default function TaxonomyBrowser({ items, locale, filters, pathname = "",
     const label = taxonomyUiLabel(field === "category" ? "categories" : field === "tag" ? "tags" : "countries", locale);
 
     if (field === "category") {
-      const previews = new Map<string, string>();
-      for (const item of candidates) {
-        const category = getImageTaxonomy(item)?.category;
-        const url = toAbsoluteUrl(item.ImageContent?.Image?.Url);
-        if (category && url && !previews.has(category)) previews.set(category, resizeBingImage(url, 320, 320));
-      }
+      const previews = getCategoryPreviews(candidates);
 
       function categoryTile(id: string, count?: number) {
         const active = selected === id;
@@ -79,10 +73,18 @@ export default function TaxonomyBrowser({ items, locale, filters, pathname = "",
     }
 
     if (field === "country") {
-      return <CountryFilter locale={locale} value={selected} clearHref={href("country", "")} options={options.map(([id, count]) => ({
-        id, count, label: taxonomyLabel(id, locale, "country"), flag: countryFlag(id), href: href("country", id),
-        searchText: `${taxonomyLabel(id, locale, "country")} ${taxonomyLabel(id, "en", "country")} ${id}`,
-      }))} />;
+      return <CountryFilter locale={locale} value={selected} clearHref={href("country", "")} options={options.map(([id, count]) => {
+        const localized = taxonomyLabel(id, locale, "country");
+        const english = locale === "en" ? localized : taxonomyLabel(id, "en", "country");
+        return {
+          id,
+          count,
+          label: localized,
+          flag: countryFlag(id),
+          href: href("country", id),
+          searchText: locale === "en" ? `${localized} ${id}` : `${localized} ${english} ${id}`,
+        };
+      })} />;
     }
 
     function option(id: string, count?: number) {

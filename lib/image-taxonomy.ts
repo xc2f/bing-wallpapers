@@ -1,5 +1,6 @@
 import data from "@/db/image_tags.json";
-import type { WallpaperItem } from "@/lib/archive";
+import { toAbsoluteUrl, type WallpaperItem } from "@/lib/archive";
+import { resizeBingImage } from "@/lib/bing-image";
 
 interface ImageTaxonomy {
   category: string;
@@ -12,13 +13,49 @@ export function getImageTaxonomy(item: Pick<WallpaperItem, "imageId">) {
   return item.imageId ? images[item.imageId] : undefined;
 }
 
+const filteredByList = new WeakMap<WallpaperItem[], Map<string, WallpaperItem[]>>();
+
 export function filterWallpapersByTaxonomy(items: WallpaperItem[], category = "", tag = "", country = "") {
   if (!category && !tag && !country) return items;
-  return items.filter((item) => {
+  let cache = filteredByList.get(items);
+  if (!cache) {
+    cache = new Map();
+    filteredByList.set(items, cache);
+  }
+  const key = `${category}\0${tag}\0${country}`;
+  const cached = cache.get(key);
+  if (cached) return cached;
+
+  const result = items.filter((item) => {
     const taxonomy = getImageTaxonomy(item);
     return (!category || taxonomy?.category === category) && (!tag || taxonomy?.tags.includes(tag)) &&
       (!country || taxonomy?.countries?.includes(country));
   });
+  if (cache.size >= 64) cache.delete(cache.keys().next().value!);
+  cache.set(key, result);
+  return result;
+}
+
+const categoryPreviewsCache = new WeakMap<WallpaperItem[], ReadonlyMap<string, string>>();
+
+export function getCategoryPreviews(items: WallpaperItem[]): ReadonlyMap<string, string> {
+  const cached = categoryPreviewsCache.get(items);
+  if (cached) return cached;
+
+  const expectedCategories = getTaxonomyCounts(items, "category").length;
+  const previews = new Map<string, string>();
+  if (expectedCategories > 0) {
+    for (const item of items) {
+      const category = getImageTaxonomy(item)?.category;
+      if (!category || previews.has(category)) continue;
+      const url = toAbsoluteUrl(item.ImageContent?.Image?.Url);
+      if (!url) continue;
+      previews.set(category, resizeBingImage(url, 320, 320));
+      if (previews.size >= expectedCategories) break;
+    }
+  }
+  categoryPreviewsCache.set(items, previews);
+  return previews;
 }
 
 const taxonomyCountsCache = new WeakMap<WallpaperItem[], Partial<Record<"category" | "tags" | "countries", Array<[string, number]>>>>();

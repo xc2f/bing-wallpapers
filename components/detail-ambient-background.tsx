@@ -17,13 +17,64 @@ interface AmbientColor {
 
 const ambientColorCache = new Map<string, AmbientColor>();
 const MAX_AMBIENT_CACHE_SIZE = 64;
+const AMBIENT_SESSION_STORAGE_KEY = "bing-wallpapers:ambient-colors";
+let hydratedSessionCache = false;
+
+function hydrateAmbientCacheFromSession() {
+  if (hydratedSessionCache || typeof window === "undefined") return;
+  hydratedSessionCache = true;
+  try {
+    const raw = window.sessionStorage.getItem(AMBIENT_SESSION_STORAGE_KEY);
+    if (!raw) return;
+    const entries = JSON.parse(raw) as unknown;
+    if (!Array.isArray(entries)) return;
+    for (const entry of entries) {
+      if (
+        Array.isArray(entry) &&
+        typeof entry[0] === "string" &&
+        Array.isArray(entry[1]) &&
+        entry[1].length === 3 &&
+        entry[1].every((channel) => typeof channel === "number" && Number.isFinite(channel))
+      ) {
+        ambientColorCache.set(entry[0], {
+          red: entry[1][0],
+          green: entry[1][1],
+          blue: entry[1][2],
+        });
+      }
+    }
+  } catch {
+    // Ignore unavailable or malformed sessionStorage.
+  }
+}
+
+function persistAmbientCacheToSession() {
+  if (typeof window === "undefined") return;
+  try {
+    const serialized = [...ambientColorCache.entries()].map(([url, color]) => [
+      url,
+      [color.red, color.green, color.blue],
+    ]);
+    window.sessionStorage.setItem(AMBIENT_SESSION_STORAGE_KEY, JSON.stringify(serialized));
+  } catch {
+    // Ignore quota or privacy-mode storage errors.
+  }
+}
+
+function readCachedAmbientColor(url?: string): AmbientColor | null {
+  if (!url) return null;
+  hydrateAmbientCacheFromSession();
+  return ambientColorCache.get(url) ?? null;
+}
 
 function cacheAmbientColor(url: string, color: AmbientColor) {
+  hydrateAmbientCacheFromSession();
   if (ambientColorCache.size >= MAX_AMBIENT_CACHE_SIZE && !ambientColorCache.has(url)) {
     const oldestKey = ambientColorCache.keys().next().value;
     if (oldestKey !== undefined) ambientColorCache.delete(oldestKey);
   }
   ambientColorCache.set(url, color);
+  persistAmbientCacheToSession();
 }
 
 function clampChannel(value: number) {
@@ -56,7 +107,7 @@ export default function DetailAmbientBackground({
 }: DetailAmbientBackgroundProps) {
   const ambientImageUrl = imageUrl ? resizeBingImage(imageUrl, 320, 180) : undefined;
   const [ambientColor, setAmbientColor] = useState<AmbientColor | null>(() =>
-    ambientImageUrl ? (ambientColorCache.get(ambientImageUrl) ?? null) : null
+    readCachedAmbientColor(ambientImageUrl)
   );
 
   useEffect(() => {
@@ -65,16 +116,19 @@ export default function DetailAmbientBackground({
       return;
     }
 
-    const cached = ambientColorCache.get(ambientImageUrl);
+    const cached = readCachedAmbientColor(ambientImageUrl);
     if (cached) {
       setAmbientColor(cached);
       return;
     }
 
     let cancelled = false;
+    let idleHandle: number | undefined;
+    let timeoutHandle: number | undefined;
     const image = new Image();
 
     image.decoding = "async";
+    image.fetchPriority = "low";
     image.crossOrigin = "anonymous";
     image.referrerPolicy = "no-referrer";
 
@@ -84,7 +138,7 @@ export default function DetailAmbientBackground({
       }
 
       const canvas = document.createElement("canvas");
-      const context = canvas.getContext("2d", { willReadFrequently: true });
+      const context = canvas.getContext("2d");
 
       if (!context) {
         setAmbientColor(null);
@@ -148,10 +202,27 @@ export default function DetailAmbientBackground({
       }
     };
 
-    image.src = ambientImageUrl;
+    const startSampling = () => {
+      if (!cancelled) {
+        image.src = ambientImageUrl;
+      }
+    };
+
+    // Defer ambient sampling slightly so the hero LCP image claims bandwidth and decode priority first.
+    if ("requestIdleCallback" in window) {
+      idleHandle = window.requestIdleCallback(startSampling, { timeout: 600 });
+    } else {
+      timeoutHandle = setTimeout(startSampling, 120) as unknown as number;
+    }
 
     return () => {
       cancelled = true;
+      if (idleHandle !== undefined && "cancelIdleCallback" in window) {
+        window.cancelIdleCallback(idleHandle);
+      }
+      if (timeoutHandle !== undefined) {
+        window.clearTimeout(timeoutHandle);
+      }
       image.onload = null;
       image.onerror = null;
       image.removeAttribute("src");

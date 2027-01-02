@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import EarthGallery from "@/components/earth-gallery";
 import { isValidLocale, locales } from "@/lib/i18n";
 import { pageMetadata } from "@/lib/seo";
-import { earthPageCopy, getEarthAlbums } from "@/lib/earth-albums";
+import { earthPageCopy, getCompactEarthAlbums } from "@/lib/earth-albums";
 
 export const dynamicParams = false;
 
@@ -24,6 +24,6 @@ export default async function EarthPage({ params }: { params: Promise<{ locale: 
   if (!isValidLocale(locale)) return null;
   preload(EARTH_PREVIEW_TEXTURE, { as: "image", fetchPriority: "high", crossOrigin: "anonymous" });
   const initialView = earthInitialView();
-  const { albums, spaceAlbums } = getEarthAlbums(locale);
-  return <EarthGallery albums={albums} spaceAlbums={spaceAlbums} locale={locale} initialView={initialView} />;
+  const payload = getCompactEarthAlbums(locale);
+  return <EarthGallery payload={payload} locale={locale} initialView={initialView} />;
 }

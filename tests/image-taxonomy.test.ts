@@ -4,7 +4,7 @@ import { NextRequest } from "next/server";
 import data from "../db/image_tags.json";
 import { GET } from "../app/api/waterfall/route";
 import { getAllWallpapers } from "../lib/archive";
-import { filterWallpapersByTaxonomy, getImageTaxonomy, getTaxonomyCounts } from "../lib/image-taxonomy";
+import { filterWallpapersByTaxonomy, getCategoryPreviews, getImageTaxonomy, getTaxonomyCounts } from "../lib/image-taxonomy";
 import { isTaxonomyNames, resolveTaxonomyLabel } from "../lib/taxonomy-names";
 import { getWallpaperFilters, wallpaperFilterParams } from "../lib/wallpaper-filters";
 
@@ -58,4 +58,13 @@ test("waterfall batches apply country filters and filter URLs preserve the count
   assert.ok(expected.length > 0);
   assert.equal(result.totalCount, expected.length);
   assert.deepEqual(result.items.map((item: { ssd: string }) => item.ssd), expected.slice(0, 180).map((item) => item.Ssd));
+});
+
+test("taxonomy filtering and category previews reuse cached references per source list", () => {
+  const items = getAllWallpapers("en");
+  const first = filterWallpapersByTaxonomy(items, "nature");
+  const second = filterWallpapersByTaxonomy(items, "nature");
+  assert.equal(first, second);
+  assert.equal(getCategoryPreviews(items), getCategoryPreviews(items));
+  assert.ok(getCategoryPreviews(items).get("nature")?.includes("w=320&h=320"));
 });

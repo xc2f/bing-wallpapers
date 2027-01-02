@@ -4,6 +4,7 @@ import sitemap from "../app/sitemap";
 import { GET as getRobots } from "../app/robots.txt/route";
 import { getAllWallpapers } from "../lib/archive";
 import { locales } from "../lib/i18n";
+import { earthPageCopy } from "../lib/earth-albums";
 import { pageMetadata, serializeJsonLd, siteUrl } from "../lib/seo";
 
 test("canonical and reciprocal language URLs point to the unified homepage", () => {
@@ -37,9 +38,22 @@ test("sitemap covers every localized gallery, Earth page and wallpaper without d
       const url = siteUrl(`/${locale}/wallpaper/${wallpaper.Ssd}`);
       const entry = entries.find((entry) => entry.url === url);
       assert.ok(entry, url);
+      assert.match(String(entry.lastModified ?? ""), /^\d{4}-\d{2}-\d{2}$/);
       for (const [language, alternateUrl] of Object.entries(entry.alternates?.languages ?? {})) {
         assert.ok(entries.some((candidate) => candidate.url === alternateUrl), language);
       }
+    }
+  }
+});
+
+test("Earth page SEO copy is localized across every supported language", () => {
+  for (const locale of locales) {
+    const copy = earthPageCopy(locale);
+    assert.ok(copy.title.length > 0);
+    assert.ok(copy.description.length > 0);
+    if (locale !== "en") {
+      assert.notEqual(copy.title, earthPageCopy("en").title, locale);
+      assert.notEqual(copy.description, earthPageCopy("en").description, locale);
     }
   }
 });

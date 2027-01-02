@@ -78,6 +78,7 @@ export default function SiteDocument({ children, locale }: { children: React.Rea
       lang={htmlLangMap[locale]}
       suppressHydrationWarning
     >
+      {/* eslint-disable-next-line @next/next/no-head-element */}
       <head>
         <style
           dangerouslySetInnerHTML={{

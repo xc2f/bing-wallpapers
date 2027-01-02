@@ -30,7 +30,7 @@ function withLocaleCookie(request: NextRequest, response: NextResponse, locale: 
     /\bprefetch\b/i.test(request.headers.get("purpose") ?? "") ||
     /\bprefetch\b/i.test(request.headers.get("sec-purpose") ?? "");
 
-  if (isPrefetch) {
+  if (isPrefetch || request.cookies.get(localeCookieName)?.value === locale) {
     return response;
   }
 

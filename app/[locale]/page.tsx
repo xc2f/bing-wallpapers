@@ -203,7 +203,20 @@ export default async function LocalizedHomePage({
         {wallpapers.length === 0 ? <p className="py-12 text-center text-stone-400">{dictionary.emptyTitle}</p> : null}
         <WaterfallGallery
           key={`${locale}:${wallpaperFilterParams(filters).toString()}`}
-          dictionary={dictionary}
+          dictionary={{
+            waterfallCollapseDescription: dictionary.waterfallCollapseDescription,
+            waterfallExpandDescription: dictionary.waterfallExpandDescription,
+            waterfallLoadingMore: dictionary.waterfallLoadingMore,
+            waterfallLoaded: dictionary.waterfallLoaded,
+            waterfallLoading: dictionary.waterfallLoading,
+            waterfallLoadFailed: dictionary.waterfallLoadFailed,
+            waterfallRetry: dictionary.waterfallRetry,
+            waterfallLoadPrevious: dictionary.waterfallLoadPrevious,
+            waterfallLoadMore: dictionary.waterfallLoadMore,
+            waterfallBatchSize: dictionary.waterfallBatchSize,
+            noDescription: dictionary.noDescription,
+            noPreviewImage: dictionary.noPreviewImage,
+          }}
           initialPage={currentPage}
           items={items}
           locale={locale}

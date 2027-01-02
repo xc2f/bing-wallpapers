@@ -30,10 +30,18 @@ export default async function FavoritesPage({ params }: PageProps) {
   return (
     <main className="editorial-page-shell min-h-screen px-4 pb-12 pt-5 text-stone-100 sm:px-6 sm:pt-7 lg:px-8">
       <ScrollToTopButton label={dictionary.backToTop} />
-      <FavoritesGallery locale={locale} site={{
-        name: dictionary.siteTitle,
-        url: siteUrl(localizePath(locale)),
-      }} />
+      <FavoritesGallery
+        locale={locale}
+        dictionary={{
+          detailBack: dictionary.detailBack,
+          archiveLabel: dictionary.archiveLabel,
+          waterfallLoading: dictionary.waterfallLoading,
+        }}
+        site={{
+          name: dictionary.siteTitle,
+          url: siteUrl(localizePath(locale)),
+        }}
+      />
     </main>
   );
 }

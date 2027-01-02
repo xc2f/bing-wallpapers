@@ -1,22 +1,17 @@
 # World outlines
 
-`world.json` contains the Natural Earth 1:110m admin-0 country outlines, with coordinates rounded to two decimal places and properties removed.
+`docs/maps/world.json` contains the Natural Earth 1:110m admin-0 country outlines, with coordinates rounded to two decimal places and properties removed.
 
-`wallpaper-outline.svg` is the equirectangular projection of those outlines used on wallpaper detail pages. Its viewBox includes a five-degree margin on each edge, shared with the marker layout. The ocean grid uses 15-degree intervals in the same projection.
+`public/maps/wallpaper-outline.svg` is the equirectangular projection of those outlines used on wallpaper detail pages. Its viewBox includes a five-degree margin on each edge, shared with the marker layout. The ocean grid uses 15-degree intervals in the same projection.
 
 Source: https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_110m_admin_0_countries.geojson
 License: public domain (https://www.naturalearthdata.com/about/terms-of-use/).
 
 `lib/country-coordinates.json` uses Natural Earth's label points, supplemented with representative coordinates for small island regions absent from this scale. These locate country/region collections, not the individual photographed subjects. Map outlines are for browsing and do not express a position on boundaries.
 
-## Satellite appearance
-
-`earth-day.jpg`: Three.js example Earth texture, downloaded from https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg. The texture includes land, ocean and cloud imagery. It is a global image, not live satellite tiles. The globe is rendered locally with Three.js; no Google Earth API is used.
-
-
 ## High resolution surface
 
-`earth-day-8k.jpg`: 8192 × 4096 Earth day map by Solar System Scope, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://www.solarsystemscope.com/textures/ . Download mirror: https://media.huira.space/data/textures/solar_system/8k_earth_daymap.jpg . The 8K image is unchanged. `earth-day-4k.jpg` is a resized 4096 × 2048 derivative for smaller screens and GPUs. These cloud-free images replace the previous 2K texture for clearer terrain and coastlines.
+`public/maps/earth-day-8k.jpg`: 8192 × 4096 Earth day map by Solar System Scope, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://www.solarsystemscope.com/textures/ . Download mirror: https://media.huira.space/data/textures/solar_system/8k_earth_daymap.jpg . The 8K image is unchanged. `public/maps/earth-day-4k.jpg` is a resized 4096 × 2048 derivative for smaller screens and GPUs. These cloud-free images replaced the earlier 2K Three.js example texture (`earth-day.jpg`, removed from `public/maps/`) for clearer terrain and coastlines. The globe is rendered locally with Three.js; no Google Earth API is used.
 
 ## Surface relief, ocean reflections and clouds
 

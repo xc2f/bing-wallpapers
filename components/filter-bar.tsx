@@ -2,7 +2,7 @@
 
 import { taxonomyUiLabel } from "@/lib/taxonomy-ui-labels";
 import FilterHeading from "@/components/filter-heading";
-import DateFilter from "@/components/date-filter";
+import DateFilter, { type DateFilterDictionary } from "@/components/date-filter";
 import ResponsivePanel from "@/components/responsive-panel";
 import { resetWaterfallFilterScroll } from "@/lib/waterfall-filter-navigation";
 
@@ -30,6 +30,19 @@ const SEARCH_FIELD_HELP = [
   ["ssd", "searchFieldId"],
 ] as const;
 
+export type FilterBarDictionary = DateFilterDictionary & Pick<
+  Dictionary,
+  | "activeQuery"
+  | "filterReset"
+  | "filterExpand"
+  | "filterCollapse"
+  | "filterHelpTitle"
+  | "filterSearchPlaceholder"
+  | "filterHelpExamplesTitle"
+  | "filterHelpClose"
+  | "filterSummaryAll"
+>;
+
 interface FilterBarProps {
   locale: Locale;
   pathname?: "" | "/waterfall";
@@ -40,7 +53,7 @@ interface FilterBarProps {
   categoryLabel?: string;
   tagLabel?: string;
   countryLabel?: string;
-  dictionary: Dictionary;
+  dictionary: FilterBarDictionary;
   searchHelpExamples: SearchExample[];
   initialQuery: string;
   initialYear: string;

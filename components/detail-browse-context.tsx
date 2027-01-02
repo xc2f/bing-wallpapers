@@ -4,11 +4,25 @@ import { createContext, Suspense, useContext, useEffect, useMemo, useState, type
 import { useSearchParams } from "next/navigation";
 import { selectDetailNavigation, type DetailIndexItem, type DetailIndexSearchFields, type DetailNavigation } from "@/lib/detail-browse";
 import { getWallpaperFilters, wallpaperFilterKeys } from "@/lib/wallpaper-filters";
-import { getDictionary, isValidLocale, localizePath, type Locale } from "@/lib/i18n";
+import { isValidLocale, localizePath, type Dictionary, type Locale } from "@/lib/i18n";
+
+export type DetailBrowseDictionary = Pick<
+  Dictionary,
+  | "detailBack"
+  | "themeLabel"
+  | "themeDialogLabel"
+  | "themeAuto"
+  | "themeLight"
+  | "themeDark"
+  | "detailNewerShort"
+  | "detailOlderShort"
+  | "detailMore"
+  | "noPreviewImage"
+>;
 
 interface BrowseContext {
   currentLocale: Locale;
-  dictionary: ReturnType<typeof getDictionary>;
+  dictionary: DetailBrowseDictionary;
   navigation: DetailNavigation;
   searchParams: Record<string, string>;
   backHref: string;
@@ -42,9 +56,10 @@ function SearchSync({ onChange }: { onChange: (search: string) => void }) {
   useEffect(() => { onChange(search); }, [onChange, search]);
   return null;
 }
-export function DetailBrowseProvider({ locale, ssd, initialNavigation, indexUrls, children }: {
+export function DetailBrowseProvider({ locale, ssd, dictionary, initialNavigation, indexUrls, children }: {
   locale: Locale;
   ssd: string;
+  dictionary: DetailBrowseDictionary;
   initialNavigation: DetailNavigation;
   indexUrls: { navigation: string; search: string };
   children: ReactNode;
@@ -95,7 +110,7 @@ export function DetailBrowseProvider({ locale, ssd, initialNavigation, indexUrls
   const backToFavorites = favoritesLocale !== null && isValidLocale(favoritesLocale);
   const value: BrowseContext = {
     currentLocale: locale,
-    dictionary: getDictionary(locale),
+    dictionary,
     navigation: hasFilters && selection?.key === filterKey ? selection.navigation : initialNavigation,
     searchParams: Object.fromEntries(params),
     backHref: backToFavorites ? localizePath(favoritesLocale, "/favorites") : localizePath(locale, backSearch ? `?${backSearch}` : ""),

@@ -12,10 +12,20 @@ import { favoriteKey, type FavoriteWallpaper } from "@/lib/favorite-wallpaper";
 import { setFavorite, useFavorites } from "@/lib/favorites";
 import type { FavoritesBackupSite } from "@/lib/favorites-backup";
 import { resizeBingImage } from "@/lib/bing-image";
-import { formatArchiveDate, getDictionary, localizePath, type Locale } from "@/lib/i18n";
+import { formatArchiveDate, localizePath, type Dictionary, type Locale } from "@/lib/i18n";
 import { taxonomyUiLabel } from "@/lib/taxonomy-ui-labels";
 
-export default function FavoritesGallery({ locale, site }: { locale: Locale; site: FavoritesBackupSite }) {
+export type FavoritesGalleryDictionary = Pick<Dictionary, "detailBack" | "archiveLabel" | "waterfallLoading">;
+
+export default function FavoritesGallery({
+  locale,
+  site,
+  dictionary,
+}: {
+  locale: Locale;
+  site: FavoritesBackupSite;
+  dictionary: FavoritesGalleryDictionary;
+}) {
   const { favorites, cards, ready, available } = useFavorites({ preferredLocale: locale });
   const [failed, setFailed] = useState(false);
   const pendingRemovals = useRef(new Set<string>());
@@ -25,7 +35,6 @@ export default function FavoritesGallery({ locale, site }: { locale: Locale; sit
   const previousPositions = useRef<Map<Element, DOMRect> | null>(null);
   const positionAnimations = useRef(new WeakMap<Element, Animation>());
   const labels = favoriteLabels[locale];
-  const dictionary = getDictionary(locale);
 
   useLayoutEffect(() => {
     const index = nextFocusIndex.current;

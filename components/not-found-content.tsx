@@ -2,13 +2,19 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { defaultLocale, getDictionary, htmlLangMap, isValidLocale, localizePath, type Locale } from "@/lib/i18n";
+import { defaultLocale, htmlLangMap, isValidLocale, localizePath, type Locale, type NotFoundCopy } from "@/lib/i18n";
 
-export default function NotFoundContent({ fallbackLocale = defaultLocale }: { fallbackLocale?: Locale }) {
+export default function NotFoundContent({
+  copyByLocale,
+  fallbackLocale = defaultLocale,
+}: {
+  copyByLocale: Record<Locale, NotFoundCopy>;
+  fallbackLocale?: Locale;
+}) {
   const pathname = usePathname();
   const segment = pathname?.split("/")[1] ?? "";
   const locale = isValidLocale(segment) ? segment : fallbackLocale;
-  const dictionary = getDictionary(locale);
+  const dictionary = copyByLocale[locale];
 
   return (
     <main lang={htmlLangMap[locale]} className="not-found-page flex min-h-[75svh] items-center justify-center px-6 py-16 sm:py-24">

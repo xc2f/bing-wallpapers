@@ -3,9 +3,36 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import * as THREE from "three";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ACESFilmicToneMapping,
+  AdditiveBlending,
+  AmbientLight,
+  BackSide,
+  BufferAttribute,
+  BufferGeometry,
+  DirectionalLight,
+  Euler,
+  FrontSide,
+  MathUtils,
+  Mesh,
+  MeshPhongMaterial,
+  PerspectiveCamera,
+  Points,
+  Quaternion,
+  RepeatWrapping,
+  SRGBColorSpace,
+  Scene,
+  ShaderMaterial,
+  SphereGeometry,
+  Texture,
+  TextureLoader,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+} from "three";
 import BackArrowIcon from "@/components/back-arrow-icon";
+import { decodeEarthPayload, type CompactEarthPayload, type EarthAlbum } from "@/lib/earth-payload";
 import { localizePath, type Locale } from "@/lib/i18n";
 import { earthInitialView, visitorCountryCookieName, type EarthInitialView } from "@/lib/earth-initial-view";
 import { resizeBingImage } from "@/lib/bing-image";
@@ -19,21 +46,12 @@ import { loadEarthSurface } from "@/lib/earth-surface";
 import { spaceOrbitLayout } from "@/lib/space-orbit-layout";
 import "./earth-gallery.css";
 
-type Album = {
-  id: string;
-  label: string;
-  coordinates: number[] | null;
-  coordinateType?: "precise" | "country";
-  countryId?: string;
-  count: number;
-  images: { id: string; title: string; image: string; href: string }[];
-  href: string;
-};
+type Album = EarthAlbum;
 
 function location(longitude: number, latitude: number) {
-  const lon = THREE.MathUtils.degToRad(longitude);
-  const lat = THREE.MathUtils.degToRad(latitude);
-  return new THREE.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), -Math.cos(lat) * Math.sin(lon));
+  const lon = MathUtils.degToRad(longitude);
+  const lat = MathUtils.degToRad(latitude);
+  return new Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), -Math.cos(lat) * Math.sin(lon));
 }
 
 function realTimeSunDirection(date = new Date()) {
@@ -80,8 +98,147 @@ type ReturnImageOrigin = {
   createdAt: number;
 };
 
-export default function EarthGallery({ albums, spaceAlbums, locale, initialView }: { albums: Album[]; spaceAlbums: Album[]; locale: Locale; initialView: EarthInitialView }) {
-  const zh = locale === "zh";
+const EARTH_UI_COPY: Record<Locale, {
+  stageLabel: string;
+  wallpapersUnit: string;
+  exactLocation: string;
+  countryOverview: string;
+  closeImage: string;
+  previousImage: string;
+  nextImage: string;
+  viewDetails: string;
+  loadErrorRetry: string;
+  spaceCollectionBadge: string;
+  regionCollectionBadge: string;
+  closeCollection: string;
+  viewImagePrefix: string;
+  recentImages: string;
+  viewAllTemplate: string;
+}> = {
+  en: {
+    stageLabel: "Wallpaper Earth: drag to rotate, scroll or pinch to zoom, select a collection",
+    wallpapersUnit: "wallpapers",
+    exactLocation: "Exact location",
+    countryOverview: "Country overview",
+    closeImage: "Close image",
+    previousImage: "Previous image",
+    nextImage: "Next image",
+    viewDetails: "View details",
+    loadErrorRetry: "Unable to load Earth. Retry",
+    spaceCollectionBadge: "SPACE COLLECTION",
+    regionCollectionBadge: "COLLECTION",
+    closeCollection: "Close collection",
+    viewImagePrefix: "View image: ",
+    recentImages: "RECENT IMAGES",
+    viewAllTemplate: "View all {count} wallpapers",
+  },
+  zh: {
+    stageLabel: "地球图集：拖动旋转，滚轮或双指缩放，点击图集查看壁纸",
+    wallpapersUnit: "张壁纸",
+    exactLocation: "精确地点",
+    countryOverview: "国家概览",
+    closeImage: "关闭大图",
+    previousImage: "上一张",
+    nextImage: "下一张",
+    viewDetails: "查看详情",
+    loadErrorRetry: "地球加载失败，点击重试",
+    spaceCollectionBadge: "太空图集",
+    regionCollectionBadge: "地区图集",
+    closeCollection: "关闭图集",
+    viewImagePrefix: "查看大图：",
+    recentImages: "近期收录",
+    viewAllTemplate: "查看全部 {count} 张",
+  },
+  es: {
+    stageLabel: "Atlas terrestre: arrastra para girar, desplaza o pellizca para acercar y elige una colección",
+    wallpapersUnit: "fondos",
+    exactLocation: "Ubicación exacta",
+    countryOverview: "Resumen del país",
+    closeImage: "Cerrar imagen",
+    previousImage: "Imagen anterior",
+    nextImage: "Imagen siguiente",
+    viewDetails: "Ver detalles",
+    loadErrorRetry: "No se pudo cargar el globo. Reintentar",
+    spaceCollectionBadge: "COLECCIÓN ESPACIAL",
+    regionCollectionBadge: "COLECCIÓN",
+    closeCollection: "Cerrar colección",
+    viewImagePrefix: "Ver imagen: ",
+    recentImages: "IMÁGENES RECIENTES",
+    viewAllTemplate: "Ver los {count} fondos",
+  },
+  fr: {
+    stageLabel: "Atlas terrestre : faites glisser pour tourner, zoomez et sélectionnez une collection",
+    wallpapersUnit: "fonds",
+    exactLocation: "Lieu exact",
+    countryOverview: "Aperçu du pays",
+    closeImage: "Fermer l’image",
+    previousImage: "Image précédente",
+    nextImage: "Image suivante",
+    viewDetails: "Voir les détails",
+    loadErrorRetry: "Impossible de charger le globe. Réessayer",
+    spaceCollectionBadge: "COLLECTION SPATIALE",
+    regionCollectionBadge: "COLLECTION",
+    closeCollection: "Fermer la collection",
+    viewImagePrefix: "Voir l’image : ",
+    recentImages: "IMAGES RÉCENTES",
+    viewAllTemplate: "Voir les {count} fonds",
+  },
+  de: {
+    stageLabel: "Weltkugel-Galerie: ziehen zum Drehen, scrollen zum Zoomen, Sammlung auswählen",
+    wallpapersUnit: "Hintergründe",
+    exactLocation: "Genauer Ort",
+    countryOverview: "Länderübersicht",
+    closeImage: "Bild schließen",
+    previousImage: "Vorheriges Bild",
+    nextImage: "Nächstes Bild",
+    viewDetails: "Details ansehen",
+    loadErrorRetry: "Globus konnte nicht geladen werden. Erneut versuchen",
+    spaceCollectionBadge: "WELTRAUMSAMMLUNG",
+    regionCollectionBadge: "SAMMLUNG",
+    closeCollection: "Sammlung schließen",
+    viewImagePrefix: "Bild ansehen: ",
+    recentImages: "NEUESTE BILDER",
+    viewAllTemplate: "Alle {count} Hintergründe ansehen",
+  },
+  ja: {
+    stageLabel: "地球の写真集：ドラッグで回転、スクロールやピンチで拡大縮小、写真集を選択",
+    wallpapersUnit: "枚の壁紙",
+    exactLocation: "正確な場所",
+    countryOverview: "国・地域の概要",
+    closeImage: "画像を閉じる",
+    previousImage: "前の画像",
+    nextImage: "次の画像",
+    viewDetails: "詳細を見る",
+    loadErrorRetry: "地球を読み込めませんでした。再試行",
+    spaceCollectionBadge: "宇宙コレクション",
+    regionCollectionBadge: "コレクション",
+    closeCollection: "コレクションを閉じる",
+    viewImagePrefix: "画像を表示：",
+    recentImages: "最近の壁紙",
+    viewAllTemplate: "全 {count} 枚を見る",
+  },
+  ko: {
+    stageLabel: "지구 사진집: 드래그하여 회전, 스크롤·핀치로 확대/축소, 사진집 선택",
+    wallpapersUnit: "장의 배경화면",
+    exactLocation: "정확한 위치",
+    countryOverview: "국가 개요",
+    closeImage: "이미지 닫기",
+    previousImage: "이전 이미지",
+    nextImage: "다음 이미지",
+    viewDetails: "상세 보기",
+    loadErrorRetry: "지구를 불러오지 못했습니다. 다시 시도",
+    spaceCollectionBadge: "우주 컬렉션",
+    regionCollectionBadge: "컬렉션",
+    closeCollection: "컬렉션 닫기",
+    viewImagePrefix: "이미지 보기: ",
+    recentImages: "최근 배경화면",
+    viewAllTemplate: "{count}장 모두 보기",
+  },
+};
+
+export default function EarthGallery({ payload, locale, initialView }: { payload: CompactEarthPayload; locale: Locale; initialView: EarthInitialView }) {
+  const { albums, spaceAlbums } = useMemo(() => decodeEarthPayload(payload, locale), [payload, locale]);
+  const copy = EARTH_UI_COPY[locale];
   const router = useRouter();
   const canReturn = useRef(false);
   const returnHref = useRef<string | null>(null);
@@ -217,9 +374,9 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
     const container = stage.current;
     const canvasElement = canvas.current;
     if (!container || !canvasElement) return;
-    let renderer: THREE.WebGLRenderer;
+    let renderer: WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ canvas: canvasElement, antialias: true, alpha: true });
+      renderer = new WebGLRenderer({ canvas: canvasElement, antialias: true, alpha: true });
     } catch {
       setError(true);
       setTransitionPhase("ready");
@@ -249,30 +406,30 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
     let dirty = true;
     let width = 1;
     let height = 1;
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(38, 1, .01, 100);
+    const scene = new Scene();
+    const camera = new PerspectiveCamera(38, 1, .01, 100);
     const zoomNavigation = createEarthZoomNavigation(camera);
     const initialQuality = earthRenderQuality(container.clientWidth, container.clientHeight, window.devicePixelRatio);
     let restingPixelRatio = initialQuality.resting;
     let interactionPixelRatio = initialQuality.interacting;
     renderer.setPixelRatio(restingPixelRatio);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.outputColorSpace = SRGBColorSpace;
+    renderer.toneMapping = ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.85;
     renderer.setClearColor(0x020408, 1);
 
     // Distant stars surround the camera, so zooming keeps them in the background.
     const { positions: starPositions, colors: starColors, sizes: starSizes } = createStarfield();
-    const starGeometry = new THREE.BufferGeometry();
-    starGeometry.setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
-    starGeometry.setAttribute("color", new THREE.BufferAttribute(starColors, 3));
-    starGeometry.setAttribute("pointSize", new THREE.BufferAttribute(starSizes, 1));
-    const starMaterial = new THREE.ShaderMaterial({
+    const starGeometry = new BufferGeometry();
+    starGeometry.setAttribute("position", new BufferAttribute(starPositions, 3));
+    starGeometry.setAttribute("color", new BufferAttribute(starColors, 3));
+    starGeometry.setAttribute("pointSize", new BufferAttribute(starSizes, 1));
+    const starMaterial = new ShaderMaterial({
       uniforms: { pixelRatio: { value: restingPixelRatio }, starOpacity: { value: 1 } },
       transparent: true,
       depthWrite: false,
       vertexColors: true,
-      blending: THREE.AdditiveBlending,
+      blending: AdditiveBlending,
       vertexShader: `uniform float pixelRatio; attribute float pointSize; varying vec3 starColor;
         void main() {
           starColor = color;
@@ -291,15 +448,15 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
           #include <colorspace_fragment>
         }`,
     });
-    const stars = new THREE.Points(starGeometry, starMaterial);
+    const stars = new Points(starGeometry, starMaterial);
     scene.add(stars);
     const previousSkyView = { lon: view.current.lon, lat: view.current.lat };
-    const skyEuler = new THREE.Euler(-.3, .3, -.25);
-    const skyRotation = new THREE.Quaternion();
-    const skyGeometry = new THREE.SphereGeometry(44, 48, 24);
-    const skyMaterial = new THREE.ShaderMaterial({
+    const skyEuler = new Euler(-.3, .3, -.25);
+    const skyRotation = new Quaternion();
+    const skyGeometry = new SphereGeometry(44, 48, 24);
+    const skyMaterial = new ShaderMaterial({
       uniforms: { skyMap: { value: null }, skyOpacity: { value: 0 } },
-      side: THREE.BackSide,
+      side: BackSide,
       depthWrite: false,
       depthTest: false,
       vertexShader: `varying vec2 skyUv;
@@ -320,35 +477,35 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
           #include <colorspace_fragment>
         }`,
     });
-    const sky = new THREE.Mesh(skyGeometry, skyMaterial);
+    const sky = new Mesh(skyGeometry, skyMaterial);
     sky.visible = false;
     sky.renderOrder = -10;
     sky.frustumCulled = false;
     scene.add(sky);
-    let skyTexture: THREE.Texture | null = null;
+    let skyTexture: Texture | null = null;
     let skyFadeStarted: number | null = null;
-    const geometry = new THREE.SphereGeometry(1, 128, 96);
-    const shellGeometry = new THREE.SphereGeometry(1, 64, 48);
+    const geometry = new SphereGeometry(1, 128, 96);
+    const shellGeometry = new SphereGeometry(1, 64, 48);
     // Keep ocean glints crisp and contained, paired with grazing sky Fresnel below.
-    const material = new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 68, specular: 0x1b2838 });
-    scene.add(new THREE.Mesh(geometry, material));
-    scene.add(new THREE.AmbientLight(0xb6c7e0, 0.14));
-    const sunlight = new THREE.DirectionalLight(0xfff8ee, 2.5);
+    const material = new MeshPhongMaterial({ color: 0xffffff, shininess: 68, specular: 0x1b2838 });
+    scene.add(new Mesh(geometry, material));
+    scene.add(new AmbientLight(0xb6c7e0, 0.14));
+    const sunlight = new DirectionalLight(0xfff8ee, 2.5);
     sunlight.position.copy(location(view.current.lon, view.current.lat)).multiplyScalar(12);
     scene.add(sunlight);
 
     // Integrate density along the view ray through a thin spherical atmosphere.
     // Rayleigh scattering gives the blue limb; aerosols add subtle forward haze.
-    const atmosphereMaterial = new THREE.ShaderMaterial({
+    const atmosphereMaterial = new ShaderMaterial({
       uniforms: {
-        sunDirection: { value: new THREE.Vector3() },
+        sunDirection: { value: new Vector3() },
         viewSamples: { value: 12 },
         sunSamples: { value: 4 },
       },
       transparent: true,
       depthWrite: false,
       depthTest: false,
-      side: THREE.FrontSide,
+      side: FrontSide,
       vertexShader: `varying vec3 worldPosition;
         void main() {
           vec4 world = modelMatrix * vec4(position, 1.0);
@@ -419,18 +576,18 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
           #include <colorspace_fragment>
         }`,
     });
-    const atmosphere = new THREE.Mesh(shellGeometry, atmosphereMaterial);
+    const atmosphere = new Mesh(shellGeometry, atmosphereMaterial);
     atmosphere.scale.setScalar(1.025);
     atmosphere.renderOrder = 2;
     scene.add(atmosphere);
     // Soft outer Rayleigh limb halo that wraps the lit horizon and fades cleanly into space.
-    const outerGlowMaterial = new THREE.ShaderMaterial({
-      uniforms: { sunDirection: { value: new THREE.Vector3() } },
+    const outerGlowMaterial = new ShaderMaterial({
+      uniforms: { sunDirection: { value: new Vector3() } },
       transparent: true,
       depthWrite: false,
       depthTest: true,
-      side: THREE.BackSide,
-      blending: THREE.AdditiveBlending,
+      side: BackSide,
+      blending: AdditiveBlending,
       vertexShader: `varying vec3 glowNormal; varying vec3 glowWorld;
         void main() {
           vec4 world = modelMatrix * vec4(position, 1.0);
@@ -452,24 +609,24 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
           #include <colorspace_fragment>
         }`,
     });
-    const outerGlow = new THREE.Mesh(shellGeometry, outerGlowMaterial);
+    const outerGlow = new Mesh(shellGeometry, outerGlowMaterial);
     outerGlow.scale.setScalar(1.075);
     outerGlow.renderOrder = 3;
     scene.add(outerGlow);
     const texturePath = renderer.capabilities.maxTextureSize >= 8192 && window.innerWidth >= 768
       ? "/maps/earth-day-8k.jpg"
       : "/maps/earth-day-4k.jpg";
-    const detailTextures: THREE.Texture[] = [];
+    const detailTextures: Texture[] = [];
     const detailTasks: (() => void)[] = [];
-    const detailLoader = new THREE.TextureLoader().setPriority("low");
-    const prepareSurface = (texture: THREE.Texture) => {
-      texture.colorSpace = THREE.SRGBColorSpace;
+    const detailLoader = new TextureLoader().setPriority("low");
+    const prepareSurface = (texture: Texture) => {
+      texture.colorSpace = SRGBColorSpace;
       texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
       material.map = texture;
       material.needsUpdate = true;
       dirty = true;
     };
-    const surfaceLoader = new THREE.TextureLoader().setPriority("high");
+    const surfaceLoader = new TextureLoader().setPriority("high");
     const surface = loadEarthSurface(surfaceLoader, texturePath, {
       onSurface: texture => {
         prepareSurface(texture);
@@ -482,10 +639,10 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
       onUpgrade: texture => { prepareSurface(texture); container.dataset.surfaceQuality = "full"; },
       onEnhance: () => {
         for (const task of detailTasks) task();
-        skyTexture = new THREE.TextureLoader().setPriority("low").load(window.innerWidth >= 768 ? "/maps/nasa-starmap-4k.webp" : "/maps/nasa-starmap-2k.webp", loaded => {
+        skyTexture = new TextureLoader().setPriority("low").load(window.innerWidth >= 768 ? "/maps/nasa-starmap-4k.webp" : "/maps/nasa-starmap-2k.webp", loaded => {
           if (disposed) { loaded.dispose(); return; }
-          loaded.colorSpace = THREE.SRGBColorSpace;
-          loaded.wrapS = THREE.RepeatWrapping;
+          loaded.colorSpace = SRGBColorSpace;
+          loaded.wrapS = RepeatWrapping;
           loaded.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
           skyMaterial.uniforms.skyMap.value = loaded;
           sky.visible = true;
@@ -500,7 +657,7 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
         setError(true);
       },
     });
-    surface.texture.colorSpace = THREE.SRGBColorSpace;
+    surface.texture.colorSpace = SRGBColorSpace;
     material.map = surface.texture;
 
     const loadDetail = (path: string, onLoad?: () => void) => {
@@ -512,7 +669,7 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
         context.fillStyle = path.includes("normal") ? "rgb(128,128,255)" : "#000";
         context.fillRect(0, 0, 1, 1);
       }
-      const detail = new THREE.Texture<HTMLImageElement | HTMLCanvasElement>(pixel);
+      const detail = new Texture<HTMLImageElement | HTMLCanvasElement>(pixel);
       detail.needsUpdate = true;
       detail.anisotropy = renderer.capabilities.getMaxAnisotropy();
       detailTextures.push(detail);
@@ -543,13 +700,13 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
       cloudReady.value = 1;
       container.dataset.cloudsReady = "true";
     });
-    cloudTexture.wrapS = THREE.RepeatWrapping;
+    cloudTexture.wrapS = RepeatWrapping;
     const nightTexture = loadDetail("/maps/earth-night-4k.jpg", () => {
-      nightTexture.colorSpace = THREE.SRGBColorSpace;
+      nightTexture.colorSpace = SRGBColorSpace;
       nightReady.value = 1;
     });
-    nightTexture.colorSpace = THREE.SRGBColorSpace;
-    const cloudMaterial = new THREE.MeshPhongMaterial({
+    nightTexture.colorSpace = SRGBColorSpace;
+    const cloudMaterial = new MeshPhongMaterial({
       color: 0xffffff,
       alphaMap: cloudTexture,
       opacity: .92,
@@ -558,7 +715,7 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
       shininess: 0,
       specular: 0x000000,
     });
-    const clouds = new THREE.Mesh(shellGeometry, cloudMaterial);
+    const clouds = new Mesh(shellGeometry, cloudMaterial);
     clouds.visible = false;
     clouds.scale.setScalar(cloudRadius);
     clouds.renderOrder = 1;
@@ -631,8 +788,8 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
       point: location(album.coordinates![0], album.coordinates![1]),
     })).sort((a, b) => b.album.count - a.album.count);
     const actual = { ...(flight.current?.from ?? view.current) };
-    const projected = new THREE.Vector3();
-    const direction = new THREE.Vector3();
+    const projected = new Vector3();
+    const direction = new Vector3();
     let previousFrame = performance.now();
     lastActivity.current = previousFrame;
     let lastAutoRotation = previousFrame;
@@ -650,8 +807,8 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
     let lastSkyReport = -Infinity;
     let hiddenAt: number | null = null;
     let lastWheelTime = -Infinity;
-    const wheelPointer = new THREE.Vector2();
-    const lastWheelPointer = new THREE.Vector2(Infinity, Infinity);
+    const wheelPointer = new Vector2();
+    const lastWheelPointer = new Vector2(Infinity, Infinity);
     const resize = new ResizeObserver(() => {
       width = container.clientWidth;
       height = container.clientHeight;
@@ -688,14 +845,14 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
         if (hasFlightMotion) {
           const eased = progress < .5 ? 4 * progress ** 3 : 1 - (-2 * progress + 2) ** 3 / 2;
           actual.lon = target.lon = currentFlight.from.lon + lonTravel * eased;
-          actual.lat = target.lat = THREE.MathUtils.lerp(currentFlight.from.lat, currentFlight.to.lat, eased);
-          actual.distance = target.distance = Math.exp(THREE.MathUtils.lerp(Math.log(currentFlight.from.distance), Math.log(currentFlight.to.distance), eased));
+          actual.lat = target.lat = MathUtils.lerp(currentFlight.from.lat, currentFlight.to.lat, eased);
+          actual.distance = target.distance = Math.exp(MathUtils.lerp(Math.log(currentFlight.from.distance), Math.log(currentFlight.to.distance), eased));
           dirty = true;
         }
         if (isLeaving) {
           // Fade on the canvas compositor layer without invalidating subtree styles;
           // stationary exits skip WebGL redraws and fade out immediately.
-          const opacity = 1 - THREE.MathUtils.smoothstep(progress, hasFlightMotion ? .2 : 0, 1);
+          const opacity = 1 - MathUtils.smoothstep(progress, hasFlightMotion ? .2 : 0, 1);
           canvasElement?.style.setProperty("opacity", String(opacity));
         }
         if (progress === 1) {
@@ -738,7 +895,7 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
         actual.lon -= rotation;
         // Advance the sky directly on idle ticks, independently of camera cancellation.
         // One sky revolution takes roughly 37.5 minutes (five times slower than Earth).
-        skyEuler.y -= THREE.MathUtils.degToRad(rotation * .2);
+        skyEuler.y -= MathUtils.degToRad(rotation * .2);
         lastAutoRotation = time;
       }
       const nextInteracting = isLeaving ? interacting : Boolean(currentFlight) || time - lastMotion < 180;
@@ -781,7 +938,7 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
         if (moving) {
           actual.lon += lonDelta * damping;
           actual.lat += (target.lat - actual.lat) * damping;
-          actual.distance = Math.exp(THREE.MathUtils.lerp(Math.log(actual.distance), Math.log(target.distance), zoomDamping));
+          actual.distance = Math.exp(MathUtils.lerp(Math.log(actual.distance), Math.log(target.distance), zoomDamping));
         } else {
           actual.lon = target.lon;
           actual.lat = target.lat;
@@ -803,8 +960,8 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
         sky.position.copy(camera.position);
         // Manual movement stays subtle; idle sky motion is advanced by time above.
         const skyLonTravel = (((actual.lon - previousSkyView.lon) % 360 + 540) % 360) - 180;
-        if (!autoRotating) skyEuler.y += THREE.MathUtils.degToRad(skyLonTravel) * .008;
-        skyEuler.x += THREE.MathUtils.degToRad(actual.lat - previousSkyView.lat) * .006;
+        if (!autoRotating) skyEuler.y += MathUtils.degToRad(skyLonTravel) * .008;
+        skyEuler.x += MathUtils.degToRad(actual.lat - previousSkyView.lat) * .006;
         previousSkyView.lon = actual.lon;
         previousSkyView.lat = actual.lat;
         camera.lookAt(0, 0, 0);
@@ -869,8 +1026,8 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
             const crowded = !selectedMarker && closeToMarker;
             const transform = `translate(${Math.round(x * 10) / 10}px, ${Math.round(y * 10) / 10}px)`;
             if (marker.style.transform !== transform) marker.style.transform = transform;
-            const baseOpacity = THREE.MathUtils.smoothstep(horizonDepth, .06, .15)
-              * THREE.MathUtils.smoothstep(screenMargin, 24, 48);
+            const baseOpacity = MathUtils.smoothstep(horizonDepth, .06, .15)
+              * MathUtils.smoothstep(screenMargin, 24, 48);
             if (!crowded && baseOpacity > .1) markerPositions.push({ x, y });
             const opacity = crowded ? 0 : baseOpacity * .72;
             const alpha = String(Math.round(opacity * 1000) / 1000);
@@ -916,7 +1073,7 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
       // Normalize mouse-wheel lines/pages and trackpad pixels before applying zoom.
       const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
         : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? height : 1;
-      const delta = THREE.MathUtils.clamp(event.deltaY * unit, -120, 120);
+      const delta = MathUtils.clamp(event.deltaY * unit, -120, 120);
       const now = performance.now();
       const sameGesture = zoomAnchor.current && now - lastWheelTime < 280
         && Math.hypot(event.clientX - lastWheelPointer.x, event.clientY - lastWheelPointer.y) < 8;
@@ -928,7 +1085,7 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
         lastWheelPointer.set(event.clientX, event.clientY);
       }
       lastWheelTime = now;
-      view.current.distance = THREE.MathUtils.clamp(view.current.distance * Math.exp(delta * .0012), EARTH_MIN_DISTANCE, EARTH_MAX_DISTANCE);
+      view.current.distance = MathUtils.clamp(view.current.distance * Math.exp(delta * .0012), EARTH_MIN_DISTANCE, EARTH_MAX_DISTANCE);
       lastMotion = performance.now();
     };
     const resetIdle = () => { lastActivity.current = performance.now(); };
@@ -1064,11 +1221,11 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
       inertia.current.reset();
       const before = Math.hypot(old.x - other.x, old.y - other.y);
       const after = Math.hypot(next.x - other.x, next.y - other.y);
-      if (after > 0) view.current.distance = THREE.MathUtils.clamp(view.current.distance * before / after, EARTH_MIN_DISTANCE, EARTH_MAX_DISTANCE);
+      if (after > 0) view.current.distance = MathUtils.clamp(view.current.distance * before / after, EARTH_MIN_DISTANCE, EARTH_MAX_DISTANCE);
     } else {
       const sensitivity = .16 * view.current.distance / 3;
       const longitude = -(next.x - old.x) * sensitivity;
-      const latitude = THREE.MathUtils.clamp(view.current.lat + (next.y - old.y) * sensitivity, -85, 85);
+      const latitude = MathUtils.clamp(view.current.lat + (next.y - old.y) * sensitivity, -85, 85);
       inertia.current.record(longitude, latitude - view.current.lat, next.time - old.time, next.time);
       view.current.lon += longitude;
       view.current.lat = latitude;
@@ -1130,7 +1287,7 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
     };
     setTransitionPhase("leaving");
   }} data-collection-open={selected ? "true" : undefined} tabIndex={0}
-    aria-label={zh ? "地球图集：拖动旋转，滚轮或双指缩放，点击图集查看壁纸" : "Wallpaper Earth: drag to rotate, scroll or pinch to zoom, select a collection"}
+    aria-label={copy.stageLabel}
     onFocusCapture={event => {
       focusingCollection.current = Boolean((event.target as Element).closest(".earth-location"));
       lastActivity.current = performance.now();
@@ -1168,12 +1325,12 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
         event.preventDefault();
         zoomAnchor.current = null;
         view.current.lon += delta[0];
-        view.current.lat = THREE.MathUtils.clamp(view.current.lat + delta[1], -85, 85);
+        view.current.lat = MathUtils.clamp(view.current.lat + delta[1], -85, 85);
       }
       if (event.key === "+" || event.key === "-") {
         event.preventDefault();
         zoomAnchor.current = null;
-        view.current.distance = THREE.MathUtils.clamp(view.current.distance * (event.key === "+" ? .85 : 1.15), EARTH_MIN_DISTANCE, EARTH_MAX_DISTANCE);
+        view.current.distance = MathUtils.clamp(view.current.distance * (event.key === "+" ? .85 : 1.15), EARTH_MIN_DISTANCE, EARTH_MAX_DISTANCE);
       }
     }}
     onPointerDown={event => {
@@ -1252,7 +1409,7 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
         lastActivity.current = performance.now();
         inertia.current.reset();
         zoomAnchor.current = null;
-        view.current.distance = THREE.MathUtils.clamp(view.current.distance * 0.82, EARTH_MIN_DISTANCE, EARTH_MAX_DISTANCE);
+        view.current.distance = MathUtils.clamp(view.current.distance * 0.82, EARTH_MIN_DISTANCE, EARTH_MAX_DISTANCE);
       }}>
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" /></svg>
       </button>
@@ -1261,7 +1418,7 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
         lastActivity.current = performance.now();
         inertia.current.reset();
         zoomAnchor.current = null;
-        view.current.distance = THREE.MathUtils.clamp(view.current.distance * 1.22, EARTH_MIN_DISTANCE, EARTH_MAX_DISTANCE);
+        view.current.distance = MathUtils.clamp(view.current.distance * 1.22, EARTH_MIN_DISTANCE, EARTH_MAX_DISTANCE);
       }}>
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9" /></svg>
       </button>
@@ -1291,7 +1448,7 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
     <div className="earth-orbit" aria-label={spaceLabel}>
       {spaceAlbums.map(album => <button type="button" hidden key={album.id} className="earth-orbit-card"
         ref={element => { if (element) orbitCards.current.set(album.id, element); else orbitCards.current.delete(album.id); }}
-        aria-label={`${album.label} · ${album.count} ${zh ? "张壁纸" : "wallpapers"}`} aria-pressed={selected?.id === album.id}
+        aria-label={`${album.label} · ${album.count} ${copy.wallpapersUnit}`} aria-pressed={selected?.id === album.id}
         aria-controls={selected?.id === album.id ? "earth-collection" : undefined} onClick={() => choose(album)}>
         <span className="earth-orbit-cover"><Image src={resizeBingImage(album.images[0].image, 256, 176)} alt="" width={256} height={176} sizes="(max-width:640px) 64px, 88px" draggable={false} loading="lazy" /></span>
         <span className="earth-orbit-caption"><span>{album.label}</span><span>{album.count}</span></span>
@@ -1300,7 +1457,7 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
     <div className="earth-locations">{albums.filter(a => a.coordinates).map(album => <button
       key={album.id} hidden ref={element => { if (element) markers.current.set(album.id, element); else markers.current.delete(album.id); }}
       className="earth-location" data-coordinate-type={album.coordinateType ?? "country"}
-      aria-label={`${album.label} · ${album.coordinateType === "precise" ? (zh ? "精确地点" : "Exact location") : (zh ? "国家概览" : "Country overview")} · ${album.count} ${zh ? "张壁纸" : "wallpapers"}`}
+      aria-label={`${album.label} · ${album.coordinateType === "precise" ? copy.exactLocation : copy.countryOverview} · ${album.count} ${copy.wallpapersUnit}`}
       aria-pressed={selected?.id === album.id || lightbox?.markerId === album.id}
       aria-controls={selected?.id === album.id ? "earth-collection" : undefined}
       onClick={event => {
@@ -1335,14 +1492,14 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
     </button>)}</div>
     {lightbox && <div className="earth-lightbox" role="dialog" aria-modal="true" aria-label={lightbox.album.label}
       onClick={event => { if (event.target === event.currentTarget) closeLightbox(); }}>
-      <button type="button" className="earth-lightbox-close" aria-label={zh ? "关闭大图" : "Close image"} onClick={() => closeLightbox()}>
+      <button type="button" className="earth-lightbox-close" aria-label={copy.closeImage} onClick={() => closeLightbox()}>
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
       </button>
       {lightbox.album.images.length > 1 && <>
-        <button type="button" className="earth-lightbox-nav earth-lightbox-prev" aria-label={zh ? "上一张" : "Previous image"} onClick={() => stepLightbox(-1)}>
+        <button type="button" className="earth-lightbox-nav earth-lightbox-prev" aria-label={copy.previousImage} onClick={() => stepLightbox(-1)}>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12.5 4-6 6 6 6"/></svg>
         </button>
-        <button type="button" className="earth-lightbox-nav earth-lightbox-next" aria-label={zh ? "下一张" : "Next image"} onClick={() => stepLightbox(1)}>
+        <button type="button" className="earth-lightbox-nav earth-lightbox-next" aria-label={copy.nextImage} onClick={() => stepLightbox(1)}>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7.5 4 6 6-6 6"/></svg>
         </button>
       </>}
@@ -1352,31 +1509,31 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
         <span>{lightbox.album.images[lightbox.index].title}</span>
         <span>{lightbox.album.label} · {lightbox.index + 1} / {lightbox.album.count}</span>
         <Link className="earth-lightbox-details" href={`${lightbox.album.images[lightbox.index].href}?from=earth`}>
-          {zh ? "查看详情" : "View details"}
+          {copy.viewDetails}
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9m-3.5-3.5L12 8l-3.5 3.5"/></svg>
         </Link>
       </div>
     </div>}
-    {error && <button className="earth-retry" onClick={() => { setError(false); setRetry(n => n + 1); }}>{zh ? "地球加载失败，点击重试" : "Unable to load Earth. Retry"}</button>}
+    {error && <button className="earth-retry" onClick={() => { setError(false); setRetry(n => n + 1); }}>{copy.loadErrorRetry}</button>}
     {selected && <aside id="earth-collection" className="earth-album" aria-label={selected.label} key={selected.id}>
       <div className="earth-album-topbar">
-        <span>{zh ? (!selected.coordinates ? "太空图集" : "地区图集") : "COLLECTION"}{selected.coordinates && <span className="earth-album-code">/ {selected.id}</span>}</span>
-        <button className="earth-album-close" aria-label={zh ? "关闭图集" : "Close collection"} onClick={() => closeCollection()}>
+        <span>{!selected.coordinates ? copy.spaceCollectionBadge : copy.regionCollectionBadge}{selected.coordinates && <span className="earth-album-code">/ {selected.id}</span>}</span>
+        <button className="earth-album-close" aria-label={copy.closeCollection} onClick={() => closeCollection()}>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
         </button>
       </div>
       <div className="earth-album-scroll">
-        <button type="button" className="earth-album-hero" aria-label={zh ? `查看大图：${selected.images[0].title}` : `View image: ${selected.images[0].title}`}
+        <button type="button" className="earth-album-hero" aria-label={`${copy.viewImagePrefix}${selected.images[0].title}`}
           onClick={event => openAlbumImage(selected, 0, event.currentTarget)}>
           <Image src={resizeBingImage(selected.images[0].image, 720, 480)} alt={selected.images[0].title} width={720} height={480} sizes="(max-width: 640px) 90vw, 360px" />
           <span className="earth-album-hero-title">{selected.images[0].title}</span>
         </button>
         <div className="earth-album-body">
-          <div className="earth-album-heading"><h2>{selected.label}</h2><span>{selected.count.toLocaleString(locale)} {zh ? "张壁纸" : "wallpapers"}</span></div>
+          <div className="earth-album-heading"><h2>{selected.label}</h2><span>{selected.count.toLocaleString(locale)} {copy.wallpapersUnit}</span></div>
           {selected.images.length > 1 && <>
-            <div className="earth-album-section-label"><span>{zh ? "近期收录" : "RECENT IMAGES"}</span></div>
+            <div className="earth-album-section-label"><span>{copy.recentImages}</span></div>
             <div className="earth-album-images">{selected.images.slice(1, 7).map((image, index) => <button type="button" key={image.id} className="earth-album-tile"
-              aria-label={zh ? `查看大图：${image.title}` : `View image: ${image.title}`}
+              aria-label={`${copy.viewImagePrefix}${image.title}`}
               onClick={event => openAlbumImage(selected, index + 1, event.currentTarget)}>
               <span className="earth-album-tile-image"><Image src={resizeBingImage(image.image, 320, 210)} alt="" width={320} height={210} sizes="(max-width: 640px) 44vw, 160px" loading="lazy" /><span aria-hidden="true">{String(index + 2).padStart(2, "0")}</span></span>
               <span className="earth-album-tile-title">{image.title}</span>
@@ -1384,7 +1541,7 @@ export default function EarthGallery({ albums, spaceAlbums, locale, initialView 
           </>}
         </div>
       </div>
-      <div className="earth-album-footer"><Link href={selected.href}>{zh ? `查看全部 ${selected.count.toLocaleString(locale)} 张` : `View all ${selected.count.toLocaleString(locale)} wallpapers`}<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5"/></svg></Link></div>
+      <div className="earth-album-footer"><Link href={selected.href}>{copy.viewAllTemplate.replace("{count}", selected.count.toLocaleString(locale))}<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5"/></svg></Link></div>
     </aside>}
   </main>;
 }

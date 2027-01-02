@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MathUtils, PerspectiveCamera, Vector2, Vector3 } from "three";
+import { MathUtils, PerspectiveCamera, Vector2 } from "three";
 import { createEarthZoomNavigation } from "../lib/earth-navigation";
 
 function position(camera: PerspectiveCamera, distance: number, lon: number, lat: number) {

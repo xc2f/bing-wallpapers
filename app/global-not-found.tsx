@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import NotFoundContent from "@/components/not-found-content";
 import SiteDocument from "@/components/site-document";
-import { detectLocaleFromAcceptLanguage, isValidLocale, localeCookieName } from "@/lib/i18n";
+import { detectLocaleFromAcceptLanguage, getNotFoundCopyByLocale, isValidLocale, localeCookieName } from "@/lib/i18n";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -18,7 +18,7 @@ export default async function GlobalNotFound() {
 
   return (
     <SiteDocument locale={locale}>
-      <NotFoundContent fallbackLocale={locale} />
+      <NotFoundContent copyByLocale={getNotFoundCopyByLocale()} fallbackLocale={locale} />
     </SiteDocument>
   );
 }

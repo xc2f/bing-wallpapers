@@ -5,10 +5,20 @@ import { formatMonthLabel, type Dictionary, type Locale } from "@/lib/i18n";
 import { taxonomyUiLabel } from "@/lib/taxonomy-ui-labels";
 import ResponsivePanel from "@/components/responsive-panel";
 
+export type DateFilterDictionary = Pick<
+  Dictionary,
+  | "filterAllTime"
+  | "filterDateLabel"
+  | "filterDateDialogLabel"
+  | "activeYear"
+  | "activeMonth"
+  | "emptyTitle"
+>;
+
 interface DateFilterProps {
   name: string;
   locale: Locale;
-  dictionary: Dictionary;
+  dictionary: DateFilterDictionary;
   yearOptions: string[];
   yearToMonths: Record<string, string[]>;
   yearValue: string;

@@ -24,8 +24,24 @@ const SCROLL_ANCHOR_OFFSET_PREFIX = "scroll-anchor-offset:";
 const INITIAL_BATCH_SIZE = 24;
 const LOAD_MORE_BATCH_SIZE = 16;
 
+export type WaterfallGalleryDictionary = Pick<
+  Dictionary,
+  | "waterfallCollapseDescription"
+  | "waterfallExpandDescription"
+  | "waterfallLoadingMore"
+  | "waterfallLoaded"
+  | "waterfallLoading"
+  | "waterfallLoadFailed"
+  | "waterfallRetry"
+  | "waterfallLoadPrevious"
+  | "waterfallLoadMore"
+  | "waterfallBatchSize"
+  | "noDescription"
+  | "noPreviewImage"
+>;
+
 interface WaterfallGalleryProps {
-  dictionary: Dictionary;
+  dictionary: WaterfallGalleryDictionary;
   initialPage: number;
   locale: Locale;
   storageKey: string;
@@ -134,7 +150,7 @@ function WaterfallDescription({ text, expanded, onToggle, dictionary }: {
   text: string;
   expanded: boolean;
   onToggle: () => void;
-  dictionary: Dictionary;
+  dictionary: Pick<Dictionary, "waterfallCollapseDescription" | "waterfallExpandDescription">;
 }) {
   const paragraphRef = useRef<HTMLParagraphElement>(null);
   const [overflows, setOverflows] = useState(false);

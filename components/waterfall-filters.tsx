@@ -47,10 +47,28 @@ export default function WaterfallFilters({ locale, filters, allWallpapers, items
   const { q = "", year = "", month = "", category, tag, country } = filters;
   const { yearOptions, yearToMonths } = getCalendarOptions(allWallpapers);
 
+  const d = getDictionary(locale);
+
   return <FilterBar
     locale={locale}
     defaultCollapsed
-    dictionary={getDictionary(locale)}
+    dictionary={{
+      filterAllTime: d.filterAllTime,
+      filterDateLabel: d.filterDateLabel,
+      filterDateDialogLabel: d.filterDateDialogLabel,
+      activeYear: d.activeYear,
+      activeMonth: d.activeMonth,
+      emptyTitle: d.emptyTitle,
+      activeQuery: d.activeQuery,
+      filterReset: d.filterReset,
+      filterExpand: d.filterExpand,
+      filterCollapse: d.filterCollapse,
+      filterHelpTitle: d.filterHelpTitle,
+      filterSearchPlaceholder: d.filterSearchPlaceholder,
+      filterHelpExamplesTitle: d.filterHelpExamplesTitle,
+      filterHelpClose: d.filterHelpClose,
+      filterSummaryAll: d.filterSummaryAll,
+    }}
     category={category}
     tag={tag}
     country={country}

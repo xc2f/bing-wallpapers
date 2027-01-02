@@ -300,7 +300,7 @@ If there is any infringement, please contact for removal.
 
 ## Screenshots
 
-![Archive list](./public/images/bing-xc2f.webp)
+![Archive list](./docs/images/bing-xc2f.webp)
 
 ![Wallpaper detail](./docs/images/bing-xc2f-wallpaper.webp)
 

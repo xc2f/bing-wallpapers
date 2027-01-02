@@ -36,8 +36,12 @@ import {
   type Locale,
 } from "@/lib/i18n";
 
-// All known detail pages are generated at build time. Unknown IDs return 404.
-export const dynamicParams = false;
+// Prerender recent detail pages into static assets; older archive entries and
+// cross-timezone SSD redirects render on demand without bloating every deploy.
+const PRERENDER_DETAIL_LIMIT = Math.max(
+  1,
+  Number.parseInt(process.env.PRERENDER_DETAIL_LIMIT ?? "60", 10) || 60,
+);
 
 function splitDescriptionIntoParagraphs(description: string, locale: Locale) {
   const normalized = description.trim();
@@ -67,7 +71,7 @@ function splitDescriptionIntoParagraphs(description: string, locale: Locale) {
 
 export async function generateStaticParams() {
   return locales.flatMap((locale) =>
-    getAllWallpapers(locale).map((wallpaper) => ({
+    getAllWallpapers(locale).slice(0, PRERENDER_DETAIL_LIMIT).map((wallpaper) => ({
       locale,
       ssd: wallpaper.Ssd,
     }))
@@ -195,8 +199,25 @@ export default async function LocalizedWallpaperDetailPage({ params }: {
     </div>
   );
   return (
-    <DetailBrowseProvider key={`${currentLocale}:${ssd}`} locale={currentLocale} ssd={ssd}
-      initialNavigation={navigation} indexUrls={detailIndexManifest[currentLocale]}>
+    <DetailBrowseProvider
+      key={`${currentLocale}:${ssd}`}
+      locale={currentLocale}
+      ssd={ssd}
+      dictionary={{
+        detailBack: dictionary.detailBack,
+        themeLabel: dictionary.themeLabel,
+        themeDialogLabel: dictionary.themeDialogLabel,
+        themeAuto: dictionary.themeAuto,
+        themeLight: dictionary.themeLight,
+        themeDark: dictionary.themeDark,
+        detailNewerShort: dictionary.detailNewerShort,
+        detailOlderShort: dictionary.detailOlderShort,
+        detailMore: dictionary.detailMore,
+        noPreviewImage: dictionary.noPreviewImage,
+      }}
+      initialNavigation={navigation}
+      indexUrls={detailIndexManifest[currentLocale]}
+    >
     <DetailAmbientBackground imageUrl={previewUrl || imageUrl}>
       <JsonLd data={{
         "@context": "https://schema.org",
